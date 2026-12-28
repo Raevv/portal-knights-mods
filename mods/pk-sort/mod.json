@@ -9,7 +9,7 @@
     { "from": "build:PK_Sort.dll", "to": "mods/plugins/PK_Sort.dll" },
     { "from": "config/pk_sort_button.png", "to": "mods/config/pk_sort_button.png" }
   ],
-  "configFiles": ["mods/config/pk_sort.ini"],
+  "configFiles": ["mods/config/pk_sort.ini", "mods/config/pk_sort_button.png"],
   "obsoleteFiles": ["mods/plugins/PK_Sac.dll", "mods/config/pk_sac_bouton.png"],
   "licenses": ["minhook", "imgui"]
 }
