@@ -67,7 +67,7 @@ float4 PSSky(QO i) : SV_Target { float2 n=float2(i.uv.x*2-1,1-i.uv.y*2); float3 
   float3 c=lerp(float3(.78,.62,.68),float3(.45,.5,.72),t); c+=.08*sin(d.x*7+d.z*3)*sin(d.y*9); return float4(c,1); }
 )";
 
-ID3D11Device* dev; ID3D11DeviceContext* ctx; ID3D11DeviceContext1* c1; IDXGISwapChain* sc; HWND wnd; bool dropDepth = true;
+ID3D11Device* dev; ID3D11DeviceContext* ctx; ID3D11DeviceContext1* c1; IDXGISwapChain* sc; HWND wnd; bool dropDepth = true, splitScene = true;
 UINT MS = 1; ID3D11Texture2D *sceneT, *depthT, *shT, *flatT; ID3D11RenderTargetView *sceneR, *backR; ID3D11ShaderResourceView *sceneS, *shS; ID3D11DepthStencilView *depthV, *shV;
 ID3D11Buffer *ring, *vb; UINT ringAt = 0, vcount = 0, W = 1920, H = 1080;
 std::map<std::string, ID3D11DeviceChild*> sh; ID3D11InputLayout* il;
@@ -196,7 +196,10 @@ void Frame(const Cam& cam, bool ui, bool uiOnly = false) {
     if (!uiOnly) {
         V4 lod[25] = {{.1f, .9f, .2f, 0}, v.rowZ, v.vp[0], v.vp[1], v.vp[2], v.vp[3]};
         ctx->VSSetShader((ID3D11VertexShader*)sh["VSShadow"], nullptr, 0); Vs(1, lod, sizeof lod); ctx->Draw(3, vcount - 3);
-        Pipe("VSWorld", "PSWorld", bOff, dOn, true); Vs(1, &v, sizeof v); ctx->Draw(vcount, 0);
+        Pipe("VSWorld", "PSWorld", bOff, dOn, true); Vs(1, &v, sizeof v);
+        // The game takes its targets off and puts them back in the middle of the opaque scene.
+        const UINT half = splitScene ? vcount / 6 * 3 : vcount; ctx->Draw(half, 0);
+        if (splitScene) { ctx->OMSetRenderTargets(0, nullptr, nullptr); ctx->OMSetRenderTargets(1, &sceneR, depthV); ctx->Draw(vcount - half, half); }
     }
     const float ty = std::tan(30.f / 57.29578f), tx = ty * W / H;
     V4 q[5] = {{-1, -1, 1, 1}, {.99999f}, {f.x, f.y, f.z, 0}, {r.x*tx, r.y*tx, r.z*tx, 0}, {u.x*ty, u.y*ty, u.z*ty, 0}};
@@ -292,6 +295,8 @@ int wmain(int argc, wchar_t** argv) {
         Run(20, meadow); Frame(meadow, true); auto on = Read(); sc->Present(0, 0);
         dropDepth = false; Run(20, meadow); Frame(meadow, true); auto kept = Read(); sc->Present(0, 0); dropDepth = true; Run(20, meadow);
         CHECK(Diff(on, kept) < .1, "the dropped depth changes the image (%.3f)", Diff(on, kept)); printf("difference with dropped depth: %.3f\n", Diff(on, kept));
+        splitScene = false; Run(150, meadow); Frame(meadow, true); auto whole = Read(); sc->Present(0, 0); splitScene = true; Run(150, meadow); Frame(meadow, true); auto split = Read(); sc->Present(0, 0);
+        CHECK(Diff(whole, split) < .1, "a scene drawn in two parts changes the image (%.3f)", Diff(whole, split)); printf("difference with split scene: %.3f\n", Diff(whole, split));
         ini("Enabled=0\r\n"); Sleep(600); Run(20, meadow); Frame(meadow, true); auto off = Read(); sc->Present(0, 0);
         CHECK(Diff(on, off) > 1, "effects change nothing (%.3f)", Diff(on, off)); printf("difference on/off: %.2f\n", Diff(on, off));
         double ui = 0; for (UINT y = 40; y < 55; ++y) for (UINT x = 45; x < 65; ++x) for (int k = 0; k < 3; ++k) ui += std::abs(on[(y * W + x) * 4 + k] - off[(y * W + x) * 4 + k]); CHECK(ui == 0, "interface pixels changed (%.0f)", ui);

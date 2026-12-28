@@ -25,7 +25,7 @@
 #include "renderer.h"
 #include "shaders.h"
 
-#define PKG_VERSION "0.3.0"
+#define PKG_VERSION "0.3.1"
 
 namespace {
 template <class T> void Rel(T*& p) { if (p) { p->Release(); p = nullptr; } }
@@ -158,8 +158,10 @@ void OnSetTargets(UINT n, ID3D11RenderTargetView* const* views, ID3D11DepthStenc
     if (dt) dt->GetDesc(&dd);
 
     const bool same = g_f.color && ct == g_f.color && dt == g_f.depth;
-    // Leaving the scene without having met a transparent draw: last chance.
-    if (g_f.inScene && !same && renderer::TerrainCaptured()) DoLight();
+    // Moving on to another target without having met a transparent draw: last chance.
+    // No target at all means nothing: with some settings the game takes its targets off and puts
+    // them back many times in the middle of the scene, and half of it would be missing here.
+    if (g_f.color && !same && (ct || dt) && renderer::TerrainCaptured()) DoLight();
     g_f.inScene = false;
     g_f.onBack = ct && g_backId && Identity(ct) == g_backId;
     if (same) g_f.inScene = true;
@@ -250,6 +252,7 @@ void STDMETHODCALLTYPE HookDrop(ID3D11DeviceContext1* c, ID3D11View* v) {
         ID3D11Resource* r = nullptr; v->GetResource(&r);
         if (r && Identity(r) == Identity(g_f.depth)) {
             TraceNote("the game drops the scene depth");
+            if (renderer::TerrainCaptured()) DoLight();
             if (EffectsOn() && renderer::TerrainCaptured()) renderer::KeepDepth(g_f.color, g_f.depth);
         }
         Rel(r);
