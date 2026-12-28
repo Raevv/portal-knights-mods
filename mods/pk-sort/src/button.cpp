@@ -48,7 +48,7 @@ bool g_backpackDrawn = false;  // in the current interface (game thread)
 std::atomic<int>  g_aspect{0};
 std::atomic<bool> g_hover{false}, g_press{false};
 std::atomic<bool>  g_show{true};
-std::atomic<float> g_x{0.95f}, g_y{0.5f}, g_size{1.0f};
+std::atomic<float> g_x{0.90f}, g_y{0.27f}, g_size{1.5f};
 
 // Image chosen by the user, or nullptr.
 std::mutex g_imageLock;

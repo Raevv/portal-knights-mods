@@ -7,11 +7,11 @@ One section per release. Each mod has its own version.
 First public release.
 
 - **Loader 1.1.0-raevv.1**: PK-ModLoader 1.1.0 without the forced US keyboard layout, with an English settings file.
-- **PK Compass 0.4.0**: settings, log and file names in English.
+- **PK Compass 0.4.0**: settings, log, file names and compass letters in English.
 - **PK Graphics 0.2.1**: first public version.
 - **PK Stash 1.1.0**: the `Keep` setting now takes item numbers instead of names.
 - **PK Craft 0.7.0**: settings, log and file names in English. Items are shown by number.
 - **PK Sort 0.8.0**: settings, log and file names in English. Categories now come from the game itself. Inside a
-  category, items are ordered by the game's item numbers instead of by name.
+  category, items are ordered by the game's item numbers instead of by name. The button no longer hides the message of PK Stash.
 
 The older test versions used other file names. See "Install" in the README before updating from them.

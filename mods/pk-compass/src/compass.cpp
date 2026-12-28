@@ -81,7 +81,7 @@ void DrawIcon(ImDrawList* dl, const CompassIcon& c, float cx, float cy, float fu
 
 void DrawCompass(float screenW, float screenH, float heading, float fade, const Config& cfg,
                  const CompassIcon* icons, int iconCount) {
-    static const char* const kNames[8] = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
+    static const char* const kNames[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
     const float alpha = cfg.opacity * fade;
     if (alpha <= 0.004f) return;

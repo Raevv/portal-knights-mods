@@ -128,7 +128,12 @@ int main() {
     v = LookAt("button_visible.bmp");
     Check("backpack open: button visible", v.button > 2500);
     if (hud) Check("the compass too", v.red > 10);
-    Check("button settings added", Ini("Button") == "1" && Ini("ButtonX") == "0.95");
+    Check("button settings added", Ini("Button") == "1" && Ini("ButtonX") == "0.90");
+    // The rest of the test measures the button at a place of its own.
+    for (auto& s : {std::pair<const char*, const char*>{"ButtonX", "0.95"}, {"ButtonY", "0.5"}, {"ButtonSize", "1.0"}})
+        WritePrivateProfileStringA("Sort", s.first, s.second, ".\\mods\\config\\pk_sort.ini");
+    Sleep(1300);
+    RunFrames(20);
 
     const int x = 1216, y = 360;
     const auto before = Totals();

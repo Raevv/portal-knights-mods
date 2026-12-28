@@ -18,7 +18,8 @@ Do not edit it by hand. It is UTF-8 without BOM.
 | `loader` | The loader, described like a mod |
 | `mods` | List of mods |
 
-`game` has `steamAppId`, `version` (from the game's log), `steamBuildId` and `exeSha256` (of `portal_knights_x64.exe`).
+`game` has `steamAppId`, `version` (shown in the game's main menu), `internalVersion` (from the
+game's log), `steamBuildId` and `exeSha256` (of `portal_knights_x64.exe`).
 
 ## Loader and mods
 

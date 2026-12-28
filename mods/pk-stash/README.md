@@ -17,6 +17,7 @@ same items.
 
 ## Tested in the game
 
-- As a guest in co-op (1.0.0, before the item names were replaced by numbers).
+- 1.1.0, alone: button and message, without a chest nearby.
+- 1.0.0, as a guest in co-op: items stashed into chests.
 
-Not tested: alone, as a co-op host, with full chests.
+Not tested: stashing into chests with 1.1.0, as a co-op host, with full chests.

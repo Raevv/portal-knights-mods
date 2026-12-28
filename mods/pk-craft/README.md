@@ -25,6 +25,7 @@ the game crafts as usual.
 
 ## Tested in the game
 
-- Alone (0.5.0) and as a guest in co-op (0.6.0), before the texts were translated.
+- 0.7.0, alone: the menu, the list of missing ingredients and normal crafting, without a chest nearby.
+- 0.6.0, as a guest in co-op, and 0.5.0, alone: crafting from chests.
 
-Not tested: as a co-op host, items returned after a failed craft, treasure chests on other islands.
+Not tested: crafting from chests with 0.7.0, as a co-op host, items returned after a failed craft, treasure chests on other islands.

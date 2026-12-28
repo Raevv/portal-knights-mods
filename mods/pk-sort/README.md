@@ -13,6 +13,6 @@ The button image is `mods\config\pk_sort_button.png`. You can replace it with yo
 
 ## Tested in the game
 
-- Alone, with version 0.7.3.
+- 0.8.0, alone: key, button and categories.
 
-Not tested: as a guest in co-op, and the new categories of version 0.8.0.
+Not tested: as a guest in co-op.

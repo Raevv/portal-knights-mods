@@ -62,7 +62,7 @@ void Prepare(const std::wstring& path_) {
     if (ValueOf(L"Button").empty())
         AppendText("\r\n; Sort button on screen when the backpack is open: 1 = yes, 0 = no.\r\nButton=1\r\n"
                 "; Position of its center: 0 = left or top, 1 = right or bottom. Size: 0.5 to 3.\r\n"
-                "ButtonX=0.95\r\nButtonY=0.5\r\nButtonSize=1.0\r\n");
+                "ButtonX=0.90\r\nButtonY=0.27\r\nButtonSize=1.5\r\n");
 }
 
 Settings ReadNow() {
@@ -72,9 +72,9 @@ Settings ReadNow() {
     r.key = KeyCode(r.keyText);
     r.enabled = ValueOf(L"Enabled") == "1";
     r.button = ValueOf(L"Button") != "0";
-    r.buttonX = NumberOf(L"ButtonX", 0.95f, 0.0f, 1.0f);
-    r.buttonY = NumberOf(L"ButtonY", 0.5f, 0.0f, 1.0f);
-    r.buttonSize = NumberOf(L"ButtonSize", 1.0f, 0.5f, 3.0f);
+    r.buttonX = NumberOf(L"ButtonX", 0.90f, 0.0f, 1.0f);
+    r.buttonY = NumberOf(L"ButtonY", 0.27f, 0.0f, 1.0f);
+    r.buttonSize = NumberOf(L"ButtonSize", 1.5f, 0.5f, 3.0f);
     return r;
 }
 

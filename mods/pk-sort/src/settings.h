@@ -13,7 +13,7 @@ struct Settings {
     bool enabled = false;
     sort_plan::Order order_;
     bool button = true;
-    float buttonX = 0.95f, buttonY = 0.5f, buttonSize = 1.0f;
+    float buttonX = 0.90f, buttonY = 0.27f, buttonSize = 1.5f;
 };
 
 // Creates the file, or adds the missing lines to it without touching the others.

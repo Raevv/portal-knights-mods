@@ -1,6 +1,7 @@
 {
   "steamAppId": 374040,
-  "version": "203551",
+  "version": "1.7.2",
+  "internalVersion": "203551",
   "steamBuildId": "4775482",
   "exeSha256": "a66232f076b47b1113e3897eea9270b22a906dc67be63229741f92de90cf1160"
 }

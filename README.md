@@ -27,7 +27,7 @@ Each mod works on its own. All of them need the loader (`dinput8.dll`).
 
 - Windows PC, Steam version of the game. No other platform is supported.
 - A DirectX 11 graphics card.
-- Made for game version 203551 (Steam build 4775482). If a mod does not recognize the game, it turns itself off.
+- Made for game version 1.7.2 (Steam build 4775482). If a mod does not recognize the game, it turns itself off.
 
 ## Install
 

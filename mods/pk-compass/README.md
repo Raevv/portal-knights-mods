@@ -10,7 +10,7 @@ The mod only reads the game's memory. It never changes anything and never touche
 
 ## Tested in the game
 
-- Alone: compass and NPC icons (0.3.2, before the texts were translated).
-- Online: other players are detected, but their icon has not been confirmed on screen.
+- 0.4.0, alone: compass and NPC icons.
+- 0.3.2, online: other players are detected, but their icon has not been confirmed on screen.
 
 Not tested: exclusive full screen.
