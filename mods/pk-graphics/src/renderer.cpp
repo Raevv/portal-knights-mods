@@ -17,7 +17,7 @@ struct Tex {
 
 struct Constants {
     float res[4], halfRes[4], frame[4], ao[4], ao2[4], gi[4], tint[4], fog[4], fog2[4], fogColor[4], dof[4], dof2[4],
-          quality[4], debug[4], flags[4], tintColor[4], gi2[4], shaft[4], shaft2[4];
+          quality[4], debug[4], flags[4], tintColor[4], gi2[4], shaft[4], shaft2[4], shaft3[4];
 };
 
 ID3D11Device* g_dev = nullptr;
@@ -208,6 +208,7 @@ void Fill(Constants& k) {
     set(k.gi2, c.giBounces, 0, 0, 0);
     set(k.shaft, c.raysOn && only(6), c.raysIntensity, c.raysDensity, c.raysDistance);
     set(k.shaft2, (float)c.raysSteps, c.raysFocus, c.raysSaturation, c.raysHaze);
+    set(k.shaft3, c.raysThreshold, 0, 0, 0);
 }
 
 void Common(bool uploadOnly = false) {

@@ -69,6 +69,8 @@ const char* kDefault =
 "Saturation=1.0\r\n"
 "; Veil kept where the sun shines everywhere (0 = only beams between shadows)\r\n"
 "Haze=0.1\r\n"
+"; How much shade is needed for rays to appear. Lower = more rays, in more places (0 to 1)\r\n"
+"Threshold=0.3\r\n"
 "\r\n"
 "[Fog]\r\n"
 "Enabled=1\r\n"
@@ -182,6 +184,7 @@ void Load(Config& c) {
     c.raysFocus      = Num(s, L"Focus", d.raysFocus, 0, 0.95f);
     c.raysSaturation = Num(s, L"Saturation", d.raysSaturation, 0, 1);
     c.raysHaze       = Num(s, L"Haze", d.raysHaze, 0, 1);
+    c.raysThreshold  = Num(s, L"Threshold", d.raysThreshold, 0, 1);
     s = L"Fog";
     c.fogOn = On(s, L"Enabled", true);
     c.fogStart   = Num(s, L"Start", d.fogStart, 0, 1000);

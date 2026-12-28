@@ -45,9 +45,9 @@ float2 PSMarch(VsOut i) : SV_Target
         if (v >= 0) { lit += v * a; known += a; }
     }
     // Beyond the shadow map: assume the same share of sun as in the known part.
-    // Squared: separates the beams from the general haze.
+    // The threshold separates the beams from the general haze.
     float share = known > 0 ? lit / known : 0;
-    return float2(all * share * share, share);
+    return float2(all * pow(share, 1 + Shaft3.x), share);
 }
 
 // Removes the grain of the walk without crossing object edges.

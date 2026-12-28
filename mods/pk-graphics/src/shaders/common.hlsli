@@ -1,4 +1,4 @@
-// PK Graphics shaders, version 2
+// PK Graphics shaders, version 3
 // Shared constants and helpers.
 #ifndef PKG_COMMON
 #define PKG_COMMON
@@ -24,6 +24,7 @@ cbuffer Settings : register(b0)
     float4 Gi2;        // extra bounces (0 to 1), unused, unused, unused
     float4 Shaft;      // enabled, intensity, density, longest distance (blocks)
     float4 Shaft2;     // steps, focus around the sun, color saturation, haze kept in open air
+    float4 Shaft3;     // threshold: how much shade the rays need around them
 };
 
 // Raw copies of the game's own constants, taken while it draws the terrain.

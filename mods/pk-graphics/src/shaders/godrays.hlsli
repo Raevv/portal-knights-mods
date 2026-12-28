@@ -5,7 +5,7 @@ float SunFocus(float3 dir)
 {
     float g = Shaft2.y, c = dot(dir, normalize(GameSun[0].xyz));
     float hg = (1 - g) * (1 - g) / max(1 + g * g - 2 * g * c, 1e-3);   // Henyey-Greenstein, peak = 1
-    return lerp(pow(hg, 1.5), 1, 0.03);                                // a little light from every side
+    return lerp(pow(hg, 1.25), 1, 0.03);   // a little light from every side
 }
 float3 ShaftColor()
 {

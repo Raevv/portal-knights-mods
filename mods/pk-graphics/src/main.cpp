@@ -25,7 +25,7 @@
 #include "renderer.h"
 #include "shaders.h"
 
-#define PKG_VERSION "0.2.1"
+#define PKG_VERSION "0.3.0"
 
 namespace {
 template <class T> void Rel(T*& p) { if (p) { p->Release(); p = nullptr; } }

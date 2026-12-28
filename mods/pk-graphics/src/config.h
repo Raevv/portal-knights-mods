@@ -11,7 +11,7 @@ struct Config {
     bool  giOn = true;   float giIntensity = 4.5f, giRadius = 8.0f, giThickness = 0.6f, giBounces = 0.6f;
     bool  tintOn = true; float tintStrength = 0.55f, tintSaturation = 1.5f, tintInAo = 1.0f;
     bool  tintAuto = true; float tintColor[3] = {0.43f, 0.37f, 0.78f};
-    bool  raysOn = true; float raysIntensity = 1.0f, raysDensity = 1.0f, raysDistance = 80.0f, raysFocus = 0.7f, raysSaturation = 1.0f, raysHaze = 0.1f;
+    bool  raysOn = true; float raysIntensity = 1.0f, raysDensity = 1.0f, raysDistance = 80.0f, raysFocus = 0.7f, raysSaturation = 1.0f, raysHaze = 0.1f, raysThreshold = 0.3f;
     bool  fogOn = true;  float fogStart = 50.0f, fogDensity = 1.0f, fogHeight = 45.0f, fogMax = 0.7f, fogCaves = 1.0f, fogSaturation = 1.6f;
     bool  fogAuto = true; float fogColor[3] = {0.72f, 0.70f, 0.78f};
     bool  dofOn = true;  float dofBlur = 2.5f, dofRange = 0.6f, dofTransition = 2.0f, dofMinFocus = 12.0f, dofSpeed = 3.0f;

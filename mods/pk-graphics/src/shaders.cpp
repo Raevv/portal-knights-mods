@@ -17,7 +17,7 @@ const Entry kPasses[P_Count] = {
 const char* const kFiles[] = {"common.hlsli","lighting.hlsli","fog.hlsli","dof.hlsli","fullscreen.hlsl","camera.hlsl",
     "prepare.hlsl","ssgi.hlsl","temporal.hlsl","denoise.hlsl","apply.hlsl","sky.hlsl","state.hlsl","fog.hlsl","dof.hlsl","debug.hlsl","depth_resolve.hlsl","depth_copy.hlsl",
     "godrays.hlsli","godrays.hlsl","godrays_apply.hlsl"};
-const char kVersionLine[] = "// PK Graphics shaders, version 2";
+const char kVersionLine[] = "// PK Graphics shaders, version 3";
 
 struct Set { ID3D11VertexShader* vs = nullptr; ID3D11PixelShader* ps[P_Count] = {}; };
 struct Code { ID3DBlob* vs = nullptr; ID3DBlob* ps[P_Count] = {}; };
