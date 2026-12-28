@@ -13,6 +13,8 @@ starts every DLL found in `mods\plugins`.
 - It adds a **Mods** tab to the settings of the game, filled by the mods (`src/menu`, `PK_GetSettings` in `PKMod.h`). See
   [docs/MOD-SETTINGS.md](../docs/MOD-SETTINGS.md). To turn it off: `Enabled=false` under `[ModsTab]` in
   `mods\config\ModLoader.ini`.
+- The console window is hidden. To show it: `Enabled=true` under `[Logging.Console]` in `mods\config\ModLoader.ini`.
+  Older versions wrote `Enabled=true` by themselves: the loader changes it once.
 - It ignores the old `PK_Menu.dll`, which this tab replaces.
 - Two programs can use the loader at the same time.
 - It is built with Visual Studio and CMake instead of MinGW.

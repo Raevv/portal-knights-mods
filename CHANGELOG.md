@@ -2,6 +2,11 @@
 
 One section per release. Each mod has its own version.
 
+## v1.3.1
+
+- **Loader 1.1.0-raevv.3**: the console window no longer opens with the game. The logs are still in `mods\logs`. The
+  mods have not changed.
+
 ## v1.3.0
 
 - **Loader 1.1.0-raevv.2**: the **Mods** tab is now part of the loader, so it is always there. It starts empty, and each

@@ -50,8 +50,7 @@ Portal Knights/
     └── licenses/
 ```
 
-6. Start the game. A console window opens too: it belongs to the loader. To hide it, set `Enabled=false`
-   under `[Logging.Console]` in `mods\config\ModLoader.ini`.
+6. Start the game, then open its settings: the **Mods** tab is on the right.
 
 **Did you use an older test version?** Delete these files from `mods\plugins` first, or the same mod would load
 twice: `PK_HUD.dll`, `PK_Sac.dll`, `PK_Coffres.dll`, `PK_Ranger.dll`. Their settings are not carried over.

@@ -63,9 +63,11 @@ namespace {
                 outIni << "; ==========================================================\n\n";
                 outIni << "[Logging.Console]\n";
                 outIni << "; Show the debug console window (true = shown, false = hidden, the loader runs silently)\n";
-                outIni << "Enabled=true\n\n";
+                outIni << "Enabled=false\n\n";
                 outIni << "; Title of the console window\n";
-                outIni << "Title=[Portal Knights] Native Mod Console\n\n";
+                outIni << "Title=[Portal Knights] Native Mod Console\n";
+                outIni << "; Do not change\n";
+                outIni << "SettingsVersion=2\n\n";
                 outIni << "[Logging.File]\n";
                 outIni << "; Write a log file\n";
                 outIni << "Enabled=true\n\n";
@@ -78,9 +80,16 @@ namespace {
             }
         }
 
+        // LOCAL CHANGE: the console window is hidden unless the player asks for it. Older versions
+        // wrote Enabled=true by themselves: that value is changed, once.
+        if (GetPrivateProfileIntA("Logging.Console", "SettingsVersion", 1, iniPath.c_str()) < 2) {
+            WritePrivateProfileStringA("Logging.Console", "Enabled", "false", iniPath.c_str());
+            WritePrivateProfileStringA("Logging.Console", "SettingsVersion", "2", iniPath.c_str());
+        }
+
         // 3. Read settings from ini
-        char consoleEnabledBuf[16] = "true";
-        GetPrivateProfileStringA("Logging.Console", "Enabled", "true", consoleEnabledBuf, sizeof(consoleEnabledBuf), iniPath.c_str());
+        char consoleEnabledBuf[16] = "false";
+        GetPrivateProfileStringA("Logging.Console", "Enabled", "false", consoleEnabledBuf, sizeof(consoleEnabledBuf), iniPath.c_str());
         bool showConsole = (_stricmp(consoleEnabledBuf, "true") == 0 || strcmp(consoleEnabledBuf, "1") == 0);
 
         char consoleTitleBuf[128] = "[Portal Knights] Native Mod Console";
@@ -94,7 +103,7 @@ namespace {
         Logger::Initialize(showConsole, consoleTitleBuf, logFileBuf);
 
         LOG_INFO("=================================================");
-        LOG_INFO("   Portal Knights Native Mod Loader (v1.1.0-raevv.2, modified)");
+        LOG_INFO("   Portal Knights Native Mod Loader (v1.1.0-raevv.3, modified)");
         LOG_INFO("   Architecture: x86-64 Native (Keen Engine)     ");
         LOG_INFO("   GitHub: https://github.com/jipzeongit         ");
         LOG_INFO("=================================================");

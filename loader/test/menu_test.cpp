@@ -237,8 +237,8 @@ std::string Value(const char* file, const char* section, const char* key) {
 }
 
 // Loads the real loader and waits for its thread.
-HMODULE StartLoader() {
-    Write("mods\\config\\ModLoader.ini", "[Logging.Console]\r\nEnabled=false\r\n");
+HMODULE StartLoader(const char* loaderSettings) {
+    Write("mods\\config\\ModLoader.ini", loaderSettings);
     HMODULE dll = LoadLibraryA(".\\dinput8.dll");
     for (int i = 0; dll && i < 100; ++i) {
         const std::string log = Read("mods\\logs\\pk_mod_loader.log");
@@ -262,8 +262,9 @@ int main(int argc, char**) {
 
     Build();
     SetWorld(true);
-    HMODULE dll = StartLoader();
     if (argc > 1) {  // no plugin at all
+        HMODULE dll = StartLoader("[Logging.Console]\r\nEnabled=true\r\nSettingsVersion=2\r\n");
+        Check(Read("mods\\logs\\pk_mod_loader.log").find("Console Display: Enabled") != std::string::npos, "console: shown if the player asks for it");
         Frame();
         Check(g_tabs.size() == 5 && g_tabs[4].title == "Mods", "loader alone: the Mods tab is there");
         ClickTab("Mods");
@@ -275,6 +276,12 @@ int main(int argc, char**) {
         Check(g_tabs.size() == 4, "loader alone: clean stop");
         return g_failures != 0;
     }
+    // File of an older version, in a program without a console, like the game.
+    FreeConsole();
+    HMODULE dll = StartLoader("[Logging.Console]\r\n; Comment\r\nEnabled=true\r\nTitle=My title\r\n");
+    Check(GetConsoleWindow() == nullptr, "console: no window, even with the file of an older version");
+    const std::string loaderFile = Read("mods\\config\\ModLoader.ini");
+    Check(loaderFile.find("Enabled=false") != std::string::npos && loaderFile.find("Title=My title") != std::string::npos, "console: the old file is updated, the rest is kept");
     Sleep(300);
     const std::string log = Read("mods\\logs\\pk_mod_loader.log");
     Check(log.find("PK_Menu.dll skipped") != std::string::npos, "the old PK_Menu.dll is not loaded");
