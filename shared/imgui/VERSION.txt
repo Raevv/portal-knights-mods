@@ -1,0 +1,4 @@
+Dear ImGui v1.93.1
+Source : https://github.com/ocornut/imgui
+Commit : 1ddd7ee13d12cf2663ca175141e38398fab39711
+Fichiers copies sans modification (licence MIT, voir imgui/LICENSE.txt).

@@ -1,0 +1,40 @@
+# Build output: compiled files go in the releases, never in the repository
+build/
+dist/
+*.dll
+*.exe
+*.lib
+*.exp
+*.obj
+*.pdb
+*.ilk
+*.zip
+
+# Files that belong to the game or are written by it
+*.kfc
+*.kfc_data
+*.kfc_dir
+*.ksp
+portal_knights*
+steam_api64.dll
+
+# Reverse engineering projects, dumps, logs, screenshots
+*.gpr
+*.rep/
+*.lock
+*.CT
+*.dmp
+*.log
+*.bmp
+captures/
+reference/
+
+# Private notes
+NOTES.md
+
+# Editors and system
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,14 @@
+{
+  "id": "pk-compass",
+  "name": "PK Compass",
+  "description": "A compass at the top of the screen, with icons for NPCs and other players.",
+  "version": "0.4.0",
+  "status": "beta",
+  "dependencies": ["loader"],
+  "files": [
+    { "from": "build:PK_Compass.dll", "to": "mods/plugins/PK_Compass.dll" }
+  ],
+  "configFiles": ["mods/config/pk_compass.ini"],
+  "obsoleteFiles": ["mods/plugins/PK_HUD.dll"],
+  "licenses": ["minhook", "imgui"]
+}
