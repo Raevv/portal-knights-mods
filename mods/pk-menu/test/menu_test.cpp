@@ -1,0 +1,379 @@
+// Checks PK_Menu.dll without the game: a made-up settings screen, with calls at the
+// same places as in the real one, and copies of the other mods' DLLs.
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#pragma section(".fake", read, execute)
+__declspec(allocate(".fake")) extern const uint8_t g_code[0x8000] = {1};
+
+struct Text { const char* begin; const char* end; uint32_t crc, unused; };
+
+int g_failures = 0;
+void Check(bool ok, const char* what) {
+    printf("%s %s\n", ok ? "OK   " : "FAIL ", what);
+    if (!ok) ++g_failures;
+}
+
+// --- Fake game -----------------------------------------------------------------
+
+uint8_t *g_code8, *g_settings, *g_tab, *g_page0, *g_navigate;
+uint8_t* Slot(int n) { return g_code8 + 0x6000 + n * 0x40; }
+enum { kText, kTabButton, kHeader, kSlider, kToggle, kChoice, kDirection };
+
+struct Tab { std::string title; bool selected; };
+struct Row { std::string kind, label; float value, low, high; std::vector<std::string> options; };
+std::vector<Tab> g_tabs;
+std::vector<Row> g_rows;
+int g_sounds = 0, g_page = -1, g_pageScroll = 0;
+std::string g_clickTab, g_touch, g_pick;   // actions of the player
+float g_slideTo = 0;
+std::string g_openList;                    // list opened by the player
+bool g_listShown = false;
+int g_press = 6;                           // 0 next, 1 previous
+
+std::string Str(const Text* t) { return std::string(t->begin, t->end); }
+
+Text* FakeText(void*, Text* out, uint32_t id) {
+    static char names[8][16];
+    static int n = 0;
+    char* s = names[n++ % 8];
+    snprintf(s, 16, "#%08X", id);
+    *out = {s, s + strlen(s), 0, 0};
+    return out;
+}
+bool FakeTabButton(void*, const Text* t, bool selected, float, bool, bool) {
+    g_tabs.push_back({Str(t), selected});
+    return Str(t) == g_clickTab;
+}
+void FakeTab(void* ui, int* state, uint32_t title, int index) {
+    const bool open = *state == index;
+    Text t;
+    ((Text * (*)(void*, Text*, uint32_t)) Slot(kText))(ui, &t, title);
+    if (((bool (*)(void*, const Text*, bool, float, bool, bool))Slot(kTabButton))(ui, &t, open, 0, false, false)) *state = index;
+}
+void FakeHeader(void* ui, uint32_t title, float) {
+    Text t;
+    ((Text * (*)(void*, Text*, uint32_t)) Slot(kText))(ui, &t, title);
+    g_rows.push_back({"header", Str(&t)});
+}
+bool FakeSlider(void*, float* v, const Text* label, float low, float high, float) {
+    const float before = *v;
+    g_rows.push_back({"slider", Str(label), before, low, high});
+    float share = (before - low) / (high - low);
+    if (!g_touch.empty() && Str(label).rfind(g_touch, 0) == 0) share = (g_slideTo - low) / (high - low);
+    *v = share * (high - low) + low;  // with the rounding errors of the game
+    return *v != before;
+}
+bool FakeToggle(void*, bool* v, const Text* label, bool) {
+    g_rows.push_back({"toggle", Str(label), *v ? 1.0f : 0.0f});
+    if (Str(label) != g_touch) return false;
+    *v = !*v;
+    return true;
+}
+// Same calculation as the game: scrolls the page until the open list fits.
+void FakeOpenList(int* state, size_t count) {
+    float* f = (float*)state;
+    const float top = 400 + f[1], height = count * 70.0f, end = top + 24 + height;
+    *(char*)&state[7] = 1;
+    f[8] = 24 + height - 1;
+    g_listShown = false;
+    if (end > f[6]) f[1] -= end - f[6] < 50 ? end - f[6] : 50;
+    else if (top < f[5]) f[1] += f[5] - top;
+    else g_listShown = true;
+}
+bool FakeChoice(void*, size_t* index, const Text* label, const Text* options, size_t count, int* state) {
+    if (Str(label) == g_openList) FakeOpenList(state, count);
+    Row r{"choice", Str(label), (float)*index};
+    for (size_t i = 0; i < count; ++i) r.options.push_back(Str(&options[i]));
+    g_rows.push_back(r);
+    if (Str(label) != g_touch) return false;
+    for (size_t i = 0; i < count; ++i)
+        if (r.options[i] == g_pick) *index = i;
+    return true;
+}
+int FakeDirection(int*, int, void*, uint32_t, uint64_t) { return g_press; }
+uint8_t FakePage0(void*, int* state) { g_page = 0; g_pageScroll = state[1]; return 1; }
+
+struct World { char bytes[0x71E0 * 4]; } g_world;
+struct Player { char bytes[0x100]; } g_player;
+void FakePlay(void*, uint32_t, uint32_t id) { if (id == 0x67EAC31A) ++g_sounds; }
+void* g_soundTable[0x20];
+void* g_sound = g_soundTable;
+char g_ui[0x1100];
+int g_state[0x740 / 4];
+
+void SetWorld(bool in) {
+    *(uint32_t*)(g_ui + 0xFC0) = 1;
+    *(void**)(g_ui + 0xFB8) = &g_world;
+    *(void**)(g_world.bytes + 0x71E0 + 0x1D0) = &g_player;
+    g_player.bytes[0x70] = in;
+}
+
+uint64_t FakeSettings(void* ui, int* state) {
+    ((char*)state)[0x24] = 1;
+    const int before = state[0];
+    const int count = g_player.bytes[0x70] ? 4 : 3;
+    const uint32_t titles[] = {0x717BBC2F, 0xE40D43CF, 0xDAB41E62, 0xB12EB86D};
+    for (int i = 0; i < count; ++i) ((void (*)(void*, int*, uint32_t, int))g_tab)(ui, state, titles[i], i);
+    const int open = state[0];
+    if (g_press != 6) {
+        int out;
+        const int r = ((int (*)(int*, int, void*, uint32_t, uint64_t))g_navigate)(&out, 2, nullptr, 0, 0);
+        if (r == 0 && open + 1 < count) state[0] = open + 1;
+        if (r == 1 && open > 0) state[0] = open - 1;
+    }
+    if (before != state[0]) ++g_sounds;
+    ((float*)state)[5] = 100;
+    ((float*)state)[6] = 700;
+    *(char*)&state[7] = 0;
+    state[8] = 0;
+    g_page = state[0];
+    g_pageScroll = state[1 + state[0]];
+    if (state[0] == 0) {
+        g_page = -1;  // FakePage0 sets it
+        ((uint8_t(*)(void*, int*))g_page0)(ui, state);
+    }
+    return 0;
+}
+
+void Jump(uint8_t* at, void* to) {
+    const uint8_t jmp[] = {0xFF, 0x25, 0, 0, 0, 0};
+    memcpy(at, jmp, 6);
+    memcpy(at + 6, &to, 8);
+}
+void Call(uint8_t* at, const uint8_t* to) {
+    const int32_t d = (int32_t)(to - (at + 5));
+    *at = 0xE8;
+    memcpy(at + 1, &d, 4);
+}
+void Build() {
+    g_code8 = const_cast<uint8_t*>(g_code);
+    DWORD old;
+    VirtualProtect(g_code8, sizeof(g_code), PAGE_EXECUTE_READWRITE, &old);
+    memset(g_code8, 0xCC, sizeof(g_code));
+    g_settings = g_code8 + 0x1000;
+    g_tab = g_code8 + 0x3000;
+    g_page0 = g_code8 + 0x4000;
+    void* fakes[] = {(void*)&FakeText, (void*)&FakeTabButton, (void*)&FakeHeader, (void*)&FakeSlider,
+                     (void*)&FakeToggle, (void*)&FakeChoice, (void*)&FakeDirection};
+    for (int i = 0; i < 7; ++i) Jump(Slot(i), fakes[i]);
+
+    // push rbp; push rdi; lea rbp,[rsp-x]; pop rdi; pop rbp; then the real work
+    const uint8_t start[] = {0x40, 0x55, 0x57, 0x48, 0x8D, 0xAC, 0x24, 0xE8, 0xFC, 0xFF, 0xFF, 0x5F, 0x5D};
+    memcpy(g_settings, start, sizeof(start));
+    Jump(g_settings + sizeof(start), (void*)&FakeSettings);
+    uint8_t* tabs = g_settings + 0x76E;
+    const uint8_t a[] = {0x4C, 0x63, 0x27, 0x45, 0x33, 0xC9, 0x41, 0xB8, 0x2F, 0xBC, 0x7B, 0x71, 0x48, 0x8B, 0xD7, 0x48, 0x8B, 0xCB};
+    const uint8_t b[] = {0x41, 0xB9, 1, 0, 0, 0, 0x41, 0xB8, 0xCF, 0x43, 0x0D, 0xE4};
+    memcpy(tabs, a, sizeof(a));
+    Call(tabs + 0x12, g_tab);
+    memcpy(tabs + 0x17, b, sizeof(b));
+    g_navigate = tabs + 0x25E - 4;
+    const uint8_t enter[] = {0x48, 0x83, 0xEC, 0x28}, leave[] = {0x48, 0x83, 0xC4, 0x28, 0xC3};
+    memcpy(g_navigate, enter, 4);
+    Call(tabs + 0x25E, Slot(kDirection));
+    memcpy(tabs + 0x263, leave, 5);
+    Call(tabs + 0x8C8, g_page0);
+
+    Jump(g_tab, (void*)&FakeTab);
+    Call(g_tab + 0x32, Slot(kText));
+    Call(g_tab + 0x63, Slot(kTabButton));
+    Jump(g_page0, (void*)&FakePage0);
+    Call(g_page0 + 0x1BB, Slot(kHeader));
+    Call(g_page0 + 0x395, Slot(kSlider));
+    Call(g_page0 + 0x3C0, Slot(kToggle));
+    Call(g_page0 + 0x42F, Slot(kChoice));
+    FlushInstructionCache(GetCurrentProcess(), g_code8, sizeof(g_code));
+
+    g_soundTable[0x98 / 8] = (void*)&FakePlay;
+    *(void**)(g_ui + 0xFB0) = &g_sound;
+}
+
+// --- Helpers ---------------------------------------------------------------------
+
+void Frame() {
+    g_tabs.clear();
+    g_rows.clear();
+    g_sounds = 0;
+    ((uint64_t(*)(void*, int*))g_settings)(g_ui, g_state);
+}
+// One frame with an action, then one frame to see the result.
+void ClickTab(const char* title) { g_clickTab = title; Frame(); g_clickTab = ""; }
+void Press(int direction) { g_press = direction; Frame(); g_press = 6; }
+void Touch(const char* label, float to = 0, const char* pick = "") {
+    g_touch = label; g_slideTo = to; g_pick = pick;
+    Frame();
+    g_touch = "";
+    Frame();
+}
+const Row* Find(const std::string& start) {
+    for (const Row& r : g_rows)
+        if (r.kind != "header" && r.label.rfind(start, 0) == 0) return &r;
+    return nullptr;
+}
+std::string Selected() {
+    std::string s;
+    for (const Tab& t : g_tabs) if (t.selected) s += t.title;
+    return s;
+}
+std::string Read(const char* path) {
+    std::ifstream f(path, std::ios::binary);
+    std::stringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+void Write(const char* path, const std::string& text) { std::ofstream(path, std::ios::binary) << text; }
+std::string Value(const char* file, const char* section, const char* key) {
+    char path[MAX_PATH], v[128];
+    GetFullPathNameA(file, MAX_PATH, path, nullptr);
+    GetPrivateProfileStringA(section, key, "", v, 128, path);
+    return v;
+}
+
+int main() {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    CreateDirectoryA("mods", nullptr);
+    CreateDirectoryA("mods\\config", nullptr);
+    CreateDirectoryA("mods\\logs", nullptr);
+    CopyFileA("config\\pk_stash.ini", "mods\\config\\pk_stash.ini", FALSE);
+    CopyFileA("config\\pk-graphics.ini", "mods\\config\\pk-graphics.ini", FALSE);
+    const char *stash = "mods\\config\\pk_stash.ini", *graphics = "mods\\config\\pk-graphics.ini";
+    const std::string stashBefore = Read(stash), graphicsBefore = Read(graphics);
+
+    Build();
+    SetWorld(true);
+    HMODULE dll = LoadLibraryA("PK_Menu.dll");
+    if (!dll || !((bool (*)())GetProcAddress(dll, "PK_ModInit"))()) {
+        printf("FAIL  PK_Menu.dll does not start\n");
+        return 1;
+    }
+
+    Sleep(300);
+    Frame();
+    Check(g_tabs.size() == 4 && g_page == 0, "no other mod: the settings screen is unchanged");
+
+    // Loaded without running them: only their presence matters here.
+    LoadLibraryExA("PK_Stash.dll", nullptr, DONT_RESOLVE_DLL_REFERENCES);
+    LoadLibraryExA("pk-graphics.dll", nullptr, DONT_RESOLVE_DLL_REFERENCES);
+    Sleep(900);
+    g_state[1] = 1111; g_state[3] = 3333;
+    Frame();
+    Check(g_tabs.size() == 5 && g_tabs[4].title == "Mods" && !g_tabs[4].selected, "in a world: Mods is the 5th tab, on the right");
+    Check(Selected() == "#717BBC2F" && g_page == 0 && g_pageScroll == 1111, "the game's first tab still works");
+    SetWorld(false);
+    Frame();
+    Check(g_tabs.size() == 4 && g_tabs[3].title == "Mods", "main menu: Mods is the 4th tab");
+    SetWorld(true);
+
+    ClickTab("Mods");
+    Check(g_sounds == 1 && g_page == -1 && !g_rows.empty(), "click on Mods from the first tab: our page and one sound");
+    Frame();
+    Check(Selected() == "Mods" && g_state[0] == 0 && g_state[1] == 0 && g_sounds == 0, "only Mods looks open, with its own scroll position");
+    Check(g_rows[0].label == "Mod" && g_rows[0].options == std::vector<std::string>{"PK Graphics", "PK Stash"}, "only the installed mods are listed");
+    Check(g_rows[1].kind == "header" && g_rows[1].label == "PK Graphics", "headers show our own text");
+    g_state[1] = 2222;
+    ClickTab("#717BBC2F");
+    Check(g_page == 0 && g_pageScroll == 1111 && g_sounds == 1, "back to the first tab: its scroll position is restored");
+    ClickTab("#DAB41E62");
+    Check(g_page == 2 && g_pageScroll == 3333 && g_sounds == 1, "the game's third tab");
+    ClickTab("Mods");
+    Check(g_page == -1 && g_state[1] == 2222 && g_sounds == 1, "Mods from the third tab: scroll position kept");
+    ClickTab("#E40D43CF");
+    Check(g_page == 1 && g_state[1] == 1111 && g_sounds == 1, "from Mods to the second tab");
+
+    ClickTab("#B12EB86D");
+    Press(0);
+    Check(g_page == -1 && g_sounds == 1, "gamepad: next after the last tab opens Mods");
+    Press(0);
+    Check(g_page == -1 && g_sounds == 0, "gamepad: nothing after Mods");
+    Press(1);
+    Check(g_page == 3 && g_sounds == 1, "gamepad: previous goes back to the last tab");
+    Press(1);
+    Check(g_page == 2, "gamepad: the game's own tabs still work");
+
+    ClickTab("Mods");
+    for (int i = 0; i < 50; ++i) Frame();
+    Sleep(400);
+    Check(Read(stash) == stashBefore && Read(graphics) == graphicsBefore, "looking at the settings changes no file");
+
+    const Row* r = Find("Strength");
+    Check(r && r->label == "Strength  <style=LowPrioText>1.00</style>" && r->value == 1.0f, "God rays: strength read from the file");
+    const size_t rows = g_rows.size();
+    printf("      %d rows for PK Graphics\n", (int)rows);
+    Touch("Strength", 2.513f);  // every slider with this name
+    Sleep(300);
+    Check(Value(graphics, "GodRays", "Intensity") == "2.50", "slider: rounded value written");
+    Frame();
+    r = Find("Strength");
+    Check(r && r->value > 2.512f && r->value < 2.514f, "slider: the handle stays where the player left it");
+    Touch("Quality", 0, "High");
+    Sleep(300);
+    Check(Value(graphics, "General", "Preset") == "High", "choice written");
+    Check(!Find("Blur samples"), "custom quality hidden");
+    Touch("Quality", 0, "Custom");
+    Check(Find("Blur samples") != nullptr, "custom quality shown");
+    Touch("Color of the sky");
+    Check(Find("Red") && Find("Red")->value == 110, "color sliders shown");
+    Touch("Blue", 12);
+    Sleep(300);
+    Check(Value(graphics, "ColoredShadows", "Color") == "110,95,12", "color written");
+    Check(Value(graphics, "Fog", "Color") == "184,178,199", "other color untouched");
+    Touch("Enabled");  // turns every effect off
+    Sleep(300);
+    Check(Value(graphics, "GodRays", "Enabled") == "0" && Value(graphics, "Fog", "Enabled") == "0" && Value(graphics, "General", "Enabled") == "1", "effects turned off");
+    Check(!Find("Strength") && Find("Enabled"), "settings of an effect that is off are hidden");
+    Check(Read(graphics).find("; Sun rays in the air, cut by trees and walls") != std::string::npos, "comments of the file kept");
+
+    Touch("Mod", 0, "PK Stash");
+    r = Find("Position X");
+    Check(r && r->value == 0.9f && r->low == 0 && r->high == 1, "stash button: position X");
+    Touch("Position X", 0.1234f);
+    Touch("Position Y", 0.75f);
+    Touch("Chest detection", 57.4f);
+    Touch("Also stash the hotbar");
+    Touch("Key", 0, "F10");
+    Sleep(300);
+    Check(Value(stash, "Stash", "ButtonX") == "0.125" && Value(stash, "Stash", "ButtonY") == "0.750", "stash button moved");
+    Check(Value(stash, "Stash", "Distance") == "57" && Value(stash, "Stash", "Hotbar") == "1" && Value(stash, "Stash", "Key") == "F10", "radius, hotbar and key written");
+    Touch("Show the button");
+    Check(!Find("Position X"), "position hidden without a button");
+    Sleep(300);
+
+    g_openList = "Key";
+    for (int i = 0; i < 60; ++i) Frame();
+    const int scroll = g_state[1];
+    bool still = g_listShown;
+    for (int i = 0; i < 20; ++i) { Frame(); still = still && g_listShown && g_state[1] == scroll; }
+    Check(still, "a list of 12 keys opens without scrolling forever");
+    Check(((float*)g_state)[6] == 700 && ((float*)g_state)[8] == 373, "room for 5 lines under the page");
+    g_openList = "";
+
+    // The player, or the mod itself, edits the file.
+    Write(stash, "[Stash]\r\nEnabled=0\r\nKey=G\r\nDistance=450\r\nButton=1\r\n");
+    Sleep(900);
+    Frame();
+    Check(Find("Enabled") && Find("Enabled")->value == 0, "change made in the file seen here");
+    r = Find("Key");
+    Check(r && r->options.size() == 13 && r->options.back() == "G" && r->value == 12, "a key typed by hand is kept");
+    Sleep(300);
+    Check(Value(stash, "Stash", "Distance") == "450" && Find("Chest detection")->label.find("450") != std::string::npos, "a value outside the slider is not changed");
+
+    memset(g_state, 0, sizeof(g_state));  // screen closed, then opened again
+    Frame();
+    Check(g_page == 0 && Selected() == "#717BBC2F", "a new screen starts on the first tab");
+
+    ClickTab("Mods");
+    Touch("Position Y", 0.25f);
+    ((void (*)())GetProcAddress(dll, "PK_ModShutdown"))();
+    Check(Value(stash, "Stash", "ButtonY") == "0.250", "last change written when the game closes");
+    g_state[0] = 1;
+    Frame();
+    Check(g_tabs.size() == 4 && g_page == 1, "mod stopped: the game's screen is back");
+    return g_failures != 0;
+}

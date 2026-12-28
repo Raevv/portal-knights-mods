@@ -16,6 +16,7 @@ Quality-of-life and graphics mods for the Windows PC (Steam) version of **Portal
 | [PK Stash](mods/pk-stash) | One click moves backpack items into nearby chests that already hold them | `F6` | beta |
 | [PK Craft](mods/pk-craft) | Craft with the items stored in nearby chests | `F7` fetch only | beta |
 | [PK Sort](mods/pk-sort) | Sort your backpack by category | `F8` | beta |
+| [PK Menu](mods/pk-menu) | A Mods tab in the game settings, to change the settings of the other mods | | beta |
 
 - **stable**: tested in the game, no known problem.
 - **beta**: works, but some situations have not been tested in the game yet. Each mod's page lists them.

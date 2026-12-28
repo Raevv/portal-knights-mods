@@ -17,6 +17,7 @@ $runs = @(
     @{ Name = 'craft-chests';     Exe = 'chests_test';    Dlls = 'PK_Craft' }
     @{ Name = 'craft-together';   Exe = 'together_test';  Dlls = 'PK_Craft', 'PK_Sort' }
     @{ Name = 'default-config';   Exe = 'default_config_test'; Dlls = 'pk-graphics', 'PK_Craft', 'PK_Sort', 'PK_Stash'; Configs = $true }
+    @{ Name = 'menu';             Exe = 'menu_test';      Dlls = 'PK_Menu', 'PK_Stash', 'pk-graphics'; Configs = $true }
     foreach ($m in 'normal', 'undo', 'failures', 'elsewhere', 'coop', 'guest') {
         @{ Name = "craft-$m"; Exe = 'transfer_test'; Dlls = 'PK_Craft'; Mode = $m }
     }

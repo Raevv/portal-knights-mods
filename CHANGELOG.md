@@ -2,6 +2,11 @@
 
 One section per release. Each mod has its own version.
 
+## Next release
+
+- **PK Menu 0.1.1** (new): a Mods tab in the game settings, to change the settings of the other mods while
+  playing.
+
 ## v1.1.0
 
 - **PK Graphics 0.3.1**: god rays are stronger and show up in more places. New `Threshold` setting in `[GodRays]`:
