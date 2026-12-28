@@ -2,7 +2,7 @@
 
 One section per release. Each mod has its own version.
 
-## Unreleased
+## v1.1.0
 
 - **PK Graphics 0.3.1**: god rays are stronger and show up in more places. New `Threshold` setting in `[GodRays]`:
   lower values give more rays.
