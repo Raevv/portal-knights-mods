@@ -16,6 +16,8 @@ namespace {
     }
 }
 
+std::wstring ConfigFolder() { return GetGameDirectory() + L"\\mods\\config"; }
+
 void Initialize() {
     std::wstring gameDir = GetGameDirectory();
     std::wstring modsDir = gameDir + L"\\mods";
@@ -46,6 +48,11 @@ void Initialize() {
             do {
                 if (!(findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
                     std::wstring name = findData.cFileName;
+                    // LOCAL ADDITION: this old mod is now part of the loader (two "Mods" tabs otherwise).
+                    if (_wcsicmp(name.c_str(), L"PK_Menu.dll") == 0) {
+                        LOG_INFO("[ModLoader] PK_Menu.dll skipped: the loader has its own Mods tab. You can delete this file.");
+                        continue;
+                    }
                     // Check if already in list
                     bool exists = false;
                     for (const auto& item : dllList) {

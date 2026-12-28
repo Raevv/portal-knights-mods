@@ -83,14 +83,14 @@ DWORD WINAPI Loop(void*) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name        = "PK Stash";
-    info->version     = "1.1.0";
+    info->version     = "1.2.0";
     info->author      = "Raevv";
     info->description = "A button moves your backpack items into nearby chests that already hold the same items.";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {
     Logger::Initialize(false, "pk_stash.log");
-    LOG_INFO("PK Stash 1.1.0: starting.");
+    LOG_INFO("PK Stash 1.2.0: starting.");
     if (!inventory::Init() || !chests::Init()) return false;
     wchar_t path[MAX_PATH] = {0};
     GetModuleFileNameW(nullptr, path, MAX_PATH);

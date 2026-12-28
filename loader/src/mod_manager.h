@@ -18,6 +18,9 @@ namespace ModManager {
     // Call PK_ModShutdown on all loaded plugins and unload
     void Shutdown();
 
+    // mods\config, with an absolute path
+    std::wstring ConfigFolder();
+
     // Get list of active mods
     const std::vector<LoadedMod>& GetLoadedMods();
 }

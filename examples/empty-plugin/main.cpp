@@ -1,9 +1,17 @@
-// Starting point for a new mod. It does not change the game: it only writes a
-// line to mods\logs\pk_empty.log, to prove that the loader found it.
+// Starting point for a new mod. It does not change the game: it writes a line to
+// mods\logs\pk_empty.log, and adds two settings to the Mods tab in the settings of the game.
 #include <windows.h>
 
 #include "PKMod.h"
+#include "PKSettings.h"
 #include "logger.h"
+
+// Optional: the entry of this mod in the Mods tab. See docs/MOD-SETTINGS.md.
+static const PKSetting kSettings[] = {
+    pk::Toggle("Enabled", "Empty", "Enabled", "1"),
+    pk::Slider("Distance (blocks)", "Empty", "Distance", "30", 1, 200, 1, "Empty.Enabled=1"),
+};
+PK_SETTINGS("PK Empty", "pk_empty.ini", kSettings)
 
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;

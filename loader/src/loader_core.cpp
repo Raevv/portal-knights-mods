@@ -1,6 +1,7 @@
 #include "loader_core.h"
 #include "logger.h"
 #include "mod_manager.h"
+#include "menu/menu.h"
 
 #include <atomic>
 #include <fstream>
@@ -10,9 +11,11 @@ namespace LoaderCore {
 
 namespace {
 
-    // Process-wide owner token. Named mutexes are per-session by default; the
-    // "Local\" prefix makes that explicit and keeps us out of other sessions.
-    const wchar_t* kOwnerMutexName = L"Local\\PKModLoader.SingleOwner";
+    // Process-wide owner token. LOCAL CHANGE: the name holds the process id. The original one
+    // was shared by the whole Windows session, so a second program could not load its mods.
+    std::wstring OwnerMutexName() {
+        return L"Local\\PKModLoader.SingleOwner." + std::to_wstring(GetCurrentProcessId());
+    }
 
     HANDLE g_hOwnerMutex = nullptr;
     std::atomic<bool> g_bOwner{false};
@@ -68,6 +71,9 @@ namespace {
                 outIni << "Enabled=true\n\n";
                 outIni << "; Path of the log file\n";
                 outIni << "LogFile=" << logsDir << "\\pk_mod_loader.log\n";
+                outIni << "\n[ModsTab]\n";
+                outIni << "; The Mods tab in the settings of the game (true = shown, false = off)\n";
+                outIni << "Enabled=true\n";
                 outIni.close();
             }
         }
@@ -88,7 +94,7 @@ namespace {
         Logger::Initialize(showConsole, consoleTitleBuf, logFileBuf);
 
         LOG_INFO("=================================================");
-        LOG_INFO("   Portal Knights Native Mod Loader (v1.1.0, modified)");
+        LOG_INFO("   Portal Knights Native Mod Loader (v1.1.0-raevv.2, modified)");
         LOG_INFO("   Architecture: x86-64 Native (Keen Engine)     ");
         LOG_INFO("   GitHub: https://github.com/jipzeongit         ");
         LOG_INFO("=================================================");
@@ -108,6 +114,14 @@ namespace {
         // Scan and load all mod plugins from mods/ directory
         ModManager::Initialize();
 
+        // LOCAL ADDITION: the "Mods" tab in the settings of the game, filled by the mods.
+        char tabBuf[16] = "true";
+        GetPrivateProfileStringA("ModsTab", "Enabled", "true", tabBuf, sizeof(tabBuf), iniPath.c_str());
+        if (_stricmp(tabBuf, "false") != 0 && strcmp(tabBuf, "0") != 0)
+            menu::Start(ModManager::GetLoadedMods(), ModManager::ConfigFolder());
+        else
+            LOG_INFO("[Mods tab] Turned off in ModLoader.ini.");
+
         return 0;
     }
 
@@ -124,7 +138,7 @@ void OnProcessAttach(HMODULE hSelf) {
     // loader thread. Without it, a second installed copy of the proxy would
     // inject every mod twice (double hooks, double hotkey listeners).
     SetLastError(ERROR_SUCCESS);
-    HANDLE hMutex = CreateMutexW(nullptr, FALSE, kOwnerMutexName);
+    HANDLE hMutex = CreateMutexW(nullptr, FALSE, OwnerMutexName().c_str());
     DWORD createErr = GetLastError();
 
     if (hMutex != nullptr && createErr == ERROR_ALREADY_EXISTS) {
@@ -154,6 +168,7 @@ void OnProcessDetach() {
         return;
     }
 
+    menu::Stop();
     ModManager::Shutdown();
     Logger::Shutdown();
 

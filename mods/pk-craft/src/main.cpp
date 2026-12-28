@@ -438,14 +438,14 @@ DWORD WINAPI Watch(void*) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name        = "PK Craft";
-    info->version     = "0.7.0";
+    info->version     = "0.8.0";
     info->author      = "Raevv";
     info->description = "Craft with items from your backpack and nearby chests.";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {
     Logger::Initialize(false, "pk_craft.log");
-    LOG_INFO("PK Craft 0.7.0: starting.");
+    LOG_INFO("PK Craft 0.8.0: starting.");
     const auto* exe = (const uint8_t*)GetModuleHandleW(nullptr);
     const DWORD version = ((const IMAGE_NT_HEADERS*)(exe + ((const IMAGE_DOS_HEADER*)exe)->e_lfanew))->FileHeader.TimeDateStamp;
     LOG_INFO("Game version: %08lX%s.", version, version == kGameVersion ? " (the one this mod was made for)"

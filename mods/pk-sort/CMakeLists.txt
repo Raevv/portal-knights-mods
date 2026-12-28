@@ -1,5 +1,5 @@
 pk_mod(pk_sort OUTPUT PK_Sort IMGUI sort_imconfig.h
-  SOURCES src/main.cpp src/watcher.cpp src/sort_plan.cpp src/settings.cpp src/execution.cpp src/button.cpp
+  SOURCES src/main.cpp src/menu.cpp src/watcher.cpp src/sort_plan.cpp src/settings.cpp src/execution.cpp src/button.cpp
     ${GAME}/inventory.cpp ${GAME}/signature.cpp ${GAME}/image.cpp
   LIBS d3d11 dxgi d3dcompiler windowscodecs ole32)
 pk_test(inventory_test SOURCES test/inventory_test.cpp)

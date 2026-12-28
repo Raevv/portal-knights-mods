@@ -69,7 +69,7 @@ int*  g_state = nullptr;     // during Settings()
 int*  g_owner = nullptr;     // screen where "Mods" is open
 int   g_ourScroll = 0, g_gameScroll = 0;  // floats, only copied
 bool  g_broken = false;
-const char* g_selected = nullptr;         // name of the mod shown
+size_t g_selected = 0;       // mod shown
 const Text* g_titleText = nullptr;        // during g_header()
 
 // --- Texts -------------------------------------------------------------------
@@ -149,44 +149,40 @@ void ChoiceRow(void* ui, int* state, catalog::Item& item) {
     if (index == item.options.size() && item.custom != item.value) item.custom = item.value;
     if (!item.custom.empty()) options.push_back(MakeText(item.custom.c_str()));
     const size_t before = index;
-    const Text label = MakeText(item.label);
+    const Text label = MakeText(item.label.c_str());
     DropDown(ui, state, &index, &label, options);
     if (index != before && index < options.size())
         catalog::Set(item, index < item.options.size() ? item.options[index] : item.custom);
 }
 
 void DrawPage(void* ui, int* state) {
-    std::vector<catalog::Mod*> mods;
+    std::vector<catalog::Mod>& mods = catalog::Mods();
+    if (mods.empty()) return Header(ui, "No installed mod has settings");
     std::vector<Text> names;
-    size_t index = 0;
-    for (catalog::Mod& m : catalog::Mods()) {
-        if (!m.loaded) continue;
-        if (m.name == g_selected) index = mods.size();
-        mods.push_back(&m);
-        names.push_back(MakeText(m.name));
-    }
-    if (mods.empty()) return;
+    for (const catalog::Mod& m : mods) names.push_back(MakeText(m.name.c_str()));
     const Text label = MakeText("Mod");
+    size_t index = g_selected;
     DropDown(ui, state, &index, &label, names);
-    catalog::Mod& mod = *mods[index < mods.size() ? index : 0];
-    g_selected = mod.name;
+    if (index < mods.size()) g_selected = index;
+    catalog::Mod& mod = mods[g_selected];
 
+    Header(ui, mod.name.c_str());
     for (catalog::Item& item : mod.items) {
         if (!catalog::Visible(mod, item)) continue;
-        switch (item.kind) {
-        case catalog::Kind::Header: Header(ui, item.label); break;
-        case catalog::Kind::Toggle: {
+        switch (item.type) {
+        case PK_SETTING_HEADER: Header(ui, item.label.c_str()); break;
+        case PK_SETTING_TOGGLE: {
             bool on = item.value == "1";
-            const Text t = MakeText(item.label);
+            const Text t = MakeText(item.label.c_str());
             if (g_toggle(ui, &on, &t, false)) catalog::Set(item, on ? "1" : "0");
             break;
         }
-        case catalog::Kind::Slider: NumberSlider(ui, item, 0, item.label); break;
-        case catalog::Kind::Choice: ChoiceRow(ui, state, item); break;
-        case catalog::Kind::Color:
-            NumberSlider(ui, item, 0, "Red");
-            NumberSlider(ui, item, 1, "Green");
-            NumberSlider(ui, item, 2, "Blue");
+        case PK_SETTING_SLIDER: NumberSlider(ui, item, 0, item.label.c_str()); break;
+        case PK_SETTING_CHOICE: ChoiceRow(ui, state, item); break;
+        case PK_SETTING_COLOR:
+            NumberSlider(ui, item, 0, (item.label + ": red").c_str());
+            NumberSlider(ui, item, 1, (item.label + ": green").c_str());
+            NumberSlider(ui, item, 2, (item.label + ": blue").c_str());
             break;
         }
     }
@@ -240,7 +236,7 @@ void Close(void* ui, int* state, int next) {
     g_owner = nullptr;
 }
 
-bool Usable() { return !g_broken && catalog::AnyLoaded(); }
+bool Usable() { return !g_broken; }
 
 uint64_t OnSettings(void* ui, int* state) {
     hooks::Passing passing;
@@ -295,7 +291,7 @@ uint8_t OnPage0(void* ui, int* state) {
     if (!DrawGuarded(ui, state)) {
         g_broken = true;
         g_titleText = nullptr;
-        LOG_ERROR("Error while drawing: the Mods tab is off until the next launch.");
+        LOG_ERROR("[Mods tab] Error while drawing: the Mods tab is off until the next launch.");
     }
     return 0;  // no option of the game has changed
 }
@@ -305,7 +301,7 @@ uint8_t OnPage0(void* ui, int* state) {
 // Follows the CALL at this address. nullptr if it is not one.
 template <class F> bool Follow(const uint8_t* call, F& function, const char* name) {
     if (*call != 0xE8) {
-        LOG_ERROR("\"%s\" is not where it should be (different game version?).", name);
+        LOG_ERROR("[Mods tab] \"%s\" is not where it should be (different game version?).", name);
         return false;
     }
     int32_t distance;
@@ -317,7 +313,7 @@ template <class F> bool Follow(const uint8_t* call, F& function, const char* nam
 template <class F> bool Hook(F target, F hook, F& original, const char* name) {
     MH_STATUS st = MH_CreateHook((void*)target, (void*)hook, (void**)&original);
     if (st == MH_OK) st = MH_EnableHook((void*)target);
-    if (st != MH_OK) LOG_ERROR("Cannot hook \"%s\": %s.", name, MH_StatusToString(st));
+    if (st != MH_OK) LOG_ERROR("[Mods tab] Cannot hook \"%s\": %s.", name, MH_StatusToString(st));
     return st == MH_OK;
 }
 
@@ -332,7 +328,7 @@ bool Install() {
     const auto settings = (SettingsFn)(tabs - 0x76E);
     static const uint8_t kStart[] = {0x40, 0x55, 0x57, 0x48, 0x8D, 0xAC, 0x24};
     if (memcmp((const void*)settings, kStart, sizeof(kStart)) != 0) {
-        LOG_ERROR("Start of the settings screen not recognized (different game version?).");
+        LOG_ERROR("[Mods tab] Start of the settings screen not recognized (different game version?).");
         return false;
     }
     TabFn tab;
@@ -351,7 +347,7 @@ bool Install() {
 
     MH_STATUS st = MH_Initialize();
     if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) {
-        LOG_ERROR("MinHook: %s.", MH_StatusToString(st));
+        LOG_ERROR("[Mods tab] MinHook: %s.", MH_StatusToString(st));
         return false;
     }
     // Tab last: without it, nothing changes on screen.
@@ -359,5 +355,7 @@ bool Install() {
            Hook(direction, &OnDirection, g_direction, "direction") && Hook(settings, &OnSettings, g_settings, "settings") &&
            Hook(tab, &OnTab, g_tab, "tab");
 }
+
+void Remove() { hooks::Remove(); }
 
 }  // namespace tab

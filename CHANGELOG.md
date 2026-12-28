@@ -2,6 +2,14 @@
 
 One section per release. Each mod has its own version.
 
+## v1.3.0
+
+- **Loader 1.1.0-raevv.2**: the **Mods** tab is now part of the loader, so it is always there. It starts empty, and each
+  installed mod adds its own entry. Any mod can use it: see `docs/MOD-SETTINGS.md`.
+- **PK Menu** is gone: the loader replaces it and ignores the old `PK_Menu.dll`.
+- **PK Compass 0.5.0**, **PK Graphics 0.4.0**, **PK Stash 1.2.0**, **PK Craft 0.8.0**, **PK Sort 0.9.0**: they add their
+  settings to the tab. Nothing else changes, and your settings are kept. The tab needs the new loader.
+
 ## v1.2.0
 
 - **PK Menu 0.1.1** (new): a Mods tab in the game settings, to change the settings of the other mods while

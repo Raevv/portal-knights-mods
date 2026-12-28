@@ -48,6 +48,7 @@ function(pk_test target)
   set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/test-bin)
   target_include_directories(${target} PRIVATE src ${SHARED}/game ${SHARED}/test ${CMAKE_SOURCE_DIR}/mods/pk-sort/test
     ${CMAKE_SOURCE_DIR}/mods/pk-craft/test)
+  target_compile_options(${target} PRIVATE "/FI${SHARED}/test/silent.h")
   target_link_libraries(${target} PRIVATE ${T_LIBS})
 endfunction()
 
@@ -57,5 +58,4 @@ add_subdirectory(mods/pk-graphics)
 add_subdirectory(mods/pk-stash)
 add_subdirectory(mods/pk-craft)
 add_subdirectory(mods/pk-sort)
-add_subdirectory(mods/pk-menu)
 add_subdirectory(examples/empty-plugin)

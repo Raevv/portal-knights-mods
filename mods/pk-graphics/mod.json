@@ -2,9 +2,9 @@
   "id": "pk-graphics",
   "name": "PK Graphics",
   "description": "Modern lighting: ambient occlusion, bounced light, tinted shadows, god rays, distance fog and depth of field.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "status": "beta",
-  "dependencies": ["loader", "pk-menu"],
+  "dependencies": ["loader"],
   "files": [
     { "from": "build:pk-graphics.dll", "to": "mods/plugins/pk-graphics.dll" }
   ],

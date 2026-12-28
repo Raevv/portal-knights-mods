@@ -9,6 +9,7 @@ int main() {
     Connect(g_fakeIngredients, (const void*)&NotEnough);
     HMODULE dll = LoadLibraryA("PK_Craft.dll");
     if (!dll || !((bool (*)())GetProcAddress(dll, "PK_ModInit"))()) { printf("FAILED to load\n"); return 1; }
+    Sleep(300);  // the mod must be watching the file before it changes
     { std::ofstream f("mods\\config\\pk_craft.ini", std::ios::binary | std::ios::app); f << "AAAA0001=Test chest\r\n"; }
     const auto invCopy = g_inv;
     const auto menuCopy = g_menu;

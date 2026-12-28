@@ -1,5 +1,5 @@
-// Checks PK_Menu.dll without the game: a made-up settings screen, with calls at the
-// same places as in the real one, and copies of the other mods' DLLs.
+// Checks the "Mods" tab of the loader without the game: a made-up settings screen, with calls
+// at the same places as in the real one, and small plugins (test_plugin.cpp).
 #include <windows.h>
 #include <cstdint>
 #include <cstdio>
@@ -236,7 +236,21 @@ std::string Value(const char* file, const char* section, const char* key) {
     return v;
 }
 
-int main() {
+// Loads the real loader and waits for its thread.
+HMODULE StartLoader() {
+    Write("mods\\config\\ModLoader.ini", "[Logging.Console]\r\nEnabled=false\r\n");
+    HMODULE dll = LoadLibraryA(".\\dinput8.dll");
+    for (int i = 0; dll && i < 100; ++i) {
+        const std::string log = Read("mods\\logs\\pk_mod_loader.log");
+        if (log.find("[Mods tab] Ready") != std::string::npos) return dll;
+        if (log.find("[Mods tab] No tab") != std::string::npos) break;
+        Sleep(100);
+    }
+    printf("FAIL  the loader does not start its Mods tab (is the game running?)\n");
+    exit(1);
+}
+
+int main(int argc, char**) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     CreateDirectoryA("mods", nullptr);
     CreateDirectoryA("mods\\config", nullptr);
@@ -248,20 +262,23 @@ int main() {
 
     Build();
     SetWorld(true);
-    HMODULE dll = LoadLibraryA("PK_Menu.dll");
-    if (!dll || !((bool (*)())GetProcAddress(dll, "PK_ModInit"))()) {
-        printf("FAIL  PK_Menu.dll does not start\n");
-        return 1;
+    HMODULE dll = StartLoader();
+    if (argc > 1) {  // no plugin at all
+        Frame();
+        Check(g_tabs.size() == 5 && g_tabs[4].title == "Mods", "loader alone: the Mods tab is there");
+        ClickTab("Mods");
+        Check(g_rows.size() == 1 && g_rows[0].label == "No installed mod has settings", "loader alone: the page says that it is empty");
+        ClickTab("#717BBC2F");
+        Check(g_page == 0, "loader alone: back to the game's page");
+        FreeLibrary(dll);
+        Frame();
+        Check(g_tabs.size() == 4, "loader alone: clean stop");
+        return g_failures != 0;
     }
-
     Sleep(300);
-    Frame();
-    Check(g_tabs.size() == 4 && g_page == 0, "no other mod: the settings screen is unchanged");
-
-    // Loaded without running them: only their presence matters here.
-    LoadLibraryExA("PK_Stash.dll", nullptr, DONT_RESOLVE_DLL_REFERENCES);
-    LoadLibraryExA("pk-graphics.dll", nullptr, DONT_RESOLVE_DLL_REFERENCES);
-    Sleep(900);
+    const std::string log = Read("mods\\logs\\pk_mod_loader.log");
+    Check(log.find("PK_Menu.dll skipped") != std::string::npos, "the old PK_Menu.dll is not loaded");
+    Check(log.find("Unusual Mod: its list of settings cannot be read") != std::string::npos, "a file outside mods\\config is refused");
     g_state[1] = 1111; g_state[3] = 3333;
     Frame();
     Check(g_tabs.size() == 5 && g_tabs[4].title == "Mods" && !g_tabs[4].selected, "in a world: Mods is the 5th tab, on the right");
@@ -275,8 +292,8 @@ int main() {
     Check(g_sounds == 1 && g_page == -1 && !g_rows.empty(), "click on Mods from the first tab: our page and one sound");
     Frame();
     Check(Selected() == "Mods" && g_state[0] == 0 && g_state[1] == 0 && g_sounds == 0, "only Mods looks open, with its own scroll position");
-    Check(g_rows[0].label == "Mod" && g_rows[0].options == std::vector<std::string>{"PK Graphics", "PK Stash"}, "only the installed mods are listed");
-    Check(g_rows[1].kind == "header" && g_rows[1].label == "PK Graphics", "headers show our own text");
+    Check(g_rows[0].label == "Mod" && g_rows[0].options == std::vector<std::string>{"PK Graphics", "PK Stash", "Unusual Mod"}, "each installed mod has its own entry");
+    Check(g_rows[1].kind == "header" && g_rows[1].label == "PK Graphics", "the page starts with the name of the mod");
     g_state[1] = 2222;
     ClickTab("#717BBC2F");
     Check(g_page == 0 && g_pageScroll == 1111 && g_sounds == 1, "back to the first tab: its scroll position is restored");
@@ -319,8 +336,8 @@ int main() {
     Touch("Quality", 0, "Custom");
     Check(Find("Blur samples") != nullptr, "custom quality shown");
     Touch("Color of the sky");
-    Check(Find("Red") && Find("Red")->value == 110, "color sliders shown");
-    Touch("Blue", 12);
+    Check(Find("Shadows: red") && Find("Shadows: red")->value == 110, "color sliders shown");
+    Touch("Shadows: blue", 12);
     Sleep(300);
     Check(Value(graphics, "ColoredShadows", "Color") == "110,95,12", "color written");
     Check(Value(graphics, "Fog", "Color") == "184,178,199", "other color untouched");
@@ -369,11 +386,18 @@ int main() {
     Check(g_page == 0 && Selected() == "#717BBC2F", "a new screen starts on the first tab");
 
     ClickTab("Mods");
+    Touch("Mod", 0, "Unusual Mod");
+    Check(g_rows.size() == 3 && Find("Good") && Find("Good")->value == 3, "wrong settings are ignored, the others are shown");
+    Touch("Good", 4);
+    Check(Find("Only if good is 4") != nullptr, "section with a dot in its name");
+    Sleep(300);
+    Check(Value("mods\\config\\unusual.ini", "A.B", "Good") == "4", "the file is created when the mod has none");
+    Touch("Mod", 0, "PK Stash");
     Touch("Position Y", 0.25f);
-    ((void (*)())GetProcAddress(dll, "PK_ModShutdown"))();
-    Check(Value(stash, "Stash", "ButtonY") == "0.250", "last change written when the game closes");
+    FreeLibrary(dll);
+    Check(Value(stash, "Stash", "ButtonY") == "0.250", "last change written when the loader stops");
     g_state[0] = 1;
     Frame();
-    Check(g_tabs.size() == 4 && g_page == 1, "mod stopped: the game's screen is back");
+    Check(g_tabs.size() == 4 && g_page == 1, "loader stopped: the game's screen is back");
     return g_failures != 0;
 }

@@ -454,14 +454,14 @@ void PkCompass_AssertFail(const char* expr, const char* file, int line) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name        = "PK Compass";
-    info->version     = "0.4.0";
+    info->version     = "0.5.0";
     info->author      = "Raevv";
     info->description = "Compass at the top of the screen, with NPC and player icons (read only).";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {
     Logger::Initialize(false, "pk_compass.log");
-    LOG_INFO("PK Compass 0.4.0: starting.");
+    LOG_INFO("PK Compass 0.5.0: starting.");
     game::Init();  // if this fails, the compass simply stays hidden
     if (!InstallHooks()) {
         LOG_ERROR("Compass not installed. The game goes on without it.");

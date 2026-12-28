@@ -2,5 +2,6 @@
 #pragma once
 
 namespace tab {
-bool Install();  // false if the game is not recognized
+bool Install();  // after catalog::Start(). False if the game is not recognized
+void Remove();
 }

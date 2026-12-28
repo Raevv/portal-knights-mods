@@ -233,14 +233,14 @@ DWORD WINAPI Watch(void*) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name        = "PK Sort";
-    info->version     = "0.8.0";
+    info->version     = "0.9.0";
     info->author      = "Raevv";
     info->description = "Sorts your backpack by category with a key or a button.";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {
     Logger::Initialize(false, "pk_sort.log");
-    LOG_INFO("PK Sort 0.8.0: starting.");
+    LOG_INFO("PK Sort 0.9.0: starting.");
     if (!inventory::Init()) return false;
 
     wchar_t path[MAX_PATH] = {0};

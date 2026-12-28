@@ -17,7 +17,9 @@ $runs = @(
     @{ Name = 'craft-chests';     Exe = 'chests_test';    Dlls = 'PK_Craft' }
     @{ Name = 'craft-together';   Exe = 'together_test';  Dlls = 'PK_Craft', 'PK_Sort' }
     @{ Name = 'default-config';   Exe = 'default_config_test'; Dlls = 'pk-graphics', 'PK_Craft', 'PK_Sort', 'PK_Stash'; Configs = $true }
-    @{ Name = 'menu';             Exe = 'menu_test';      Dlls = 'PK_Menu', 'PK_Stash', 'pk-graphics'; Configs = $true }
+    @{ Name = 'menu';             Exe = 'menu_test';      Dlls = 'dinput8'; Plugins = 'test_bad', 'test_graphics', 'test_stash', 'test_unusual'; Configs = $true }
+    @{ Name = 'menu-empty';       Exe = 'menu_test';      Dlls = 'dinput8'; Mode = 'empty' }
+    @{ Name = 'mod-settings';     Exe = 'mod_settings_test'; Dlls = 'pk-graphics', 'PK_Compass', 'PK_Craft', 'PK_Sort', 'PK_Stash'; Configs = $true }
     foreach ($m in 'normal', 'undo', 'failures', 'elsewhere', 'coop', 'guest') {
         @{ Name = "craft-$m"; Exe = 'transfer_test'; Dlls = 'PK_Craft'; Mode = $m }
     }
@@ -32,6 +34,12 @@ function Start-Run($run) {
     New-Item -ItemType Directory -Force $dir, "$dir\config" | Out-Null
     foreach ($d in $run.Dlls) { Copy-Item (Join-Path $bin "$d.dll") $dir }
     Copy-Item (Join-Path $testBin "$($run.Exe).exe") $dir
+    if ($run.Plugins) {
+        New-Item -ItemType Directory -Force "$dir\mods\plugins" | Out-Null
+        foreach ($p in $run.Plugins) { Copy-Item (Join-Path $testBin "$p.dll") "$dir\mods\plugins" }
+        # The old mod that the loader replaces: it must be ignored.
+        Copy-Item (Join-Path $testBin 'test_stash.dll') "$dir\mods\plugins\PK_Menu.dll"
+    }
     if ($run.Image) { Copy-Item (Join-Path $RepoRoot 'mods\pk-sort\config\pk_sort_button.png') "$dir\config" }
     if ($run.Configs) { Copy-Item (Join-Path $RepoRoot 'mods\*\config\*.ini') "$dir\config" }
     if ($run.Exe -eq 'graphics_test') { Copy-Item (Join-Path $RepoRoot 'mods\pk-graphics\src\shaders') $dir -Recurse }

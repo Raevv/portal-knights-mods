@@ -10,6 +10,17 @@ starts every DLL found in `mods\plugins`.
 - The comments of the generated `mods\config\ModLoader.ini` are in English.
 - The log says that this version is modified.
 - `PK_ImeFix`, the plugin shipped with the original, is not included: it also forces the US layout.
+- It adds a **Mods** tab to the settings of the game, filled by the mods (`src/menu`, `PK_GetSettings` in `PKMod.h`). See
+  [docs/MOD-SETTINGS.md](../docs/MOD-SETTINGS.md). To turn it off: `Enabled=false` under `[ModsTab]` in
+  `mods\config\ModLoader.ini`.
+- It ignores the old `PK_Menu.dll`, which this tab replaces.
+- Two programs can use the loader at the same time.
 - It is built with Visual Studio and CMake instead of MinGW.
 
 Please report problems with this version here, not to JipZeonGit.
+
+## Tested in the game
+
+- 1.1.0-raevv.2: the Mods tab with the five mods of this repository.
+
+Not tested: the Mods tab with a gamepad or in split screen.

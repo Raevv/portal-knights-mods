@@ -16,14 +16,13 @@ Quality-of-life and graphics mods for the Windows PC (Steam) version of **Portal
 | [PK Stash](mods/pk-stash) | One click moves backpack items into nearby chests that already hold them | `F6` | beta |
 | [PK Craft](mods/pk-craft) | Craft with the items stored in nearby chests | `F7` fetch only | beta |
 | [PK Sort](mods/pk-sort) | Sort your backpack by category | `F8` | beta |
-| [PK Menu](mods/pk-menu) | A Mods tab in the game settings, to change the settings of the other mods | | beta |
 
 - **stable**: tested in the game, no known problem.
 - **beta**: works, but some situations have not been tested in the game yet. Each mod's page lists them.
 - **not ready**: in development, not part of the releases.
 
-Each mod works on its own. All of them need the loader (`dinput8.dll`). PK Menu is recommended with all of them: the mod
-manager installs it automatically.
+Each mod works on its own. All of them need the loader (`dinput8.dll`), which also adds a **Mods** tab to the
+settings of the game. Each installed mod has its own entry there.
 
 ## Requirements
 
@@ -68,10 +67,11 @@ Close the game and extract the new zips over the old files. Your settings are ke
 
 ## Settings
 
-With PK Menu, open the settings of the game and click the **Mods** tab. You can also edit the files:
+Open the settings of the game and click the **Mods** tab, on the right. Choose a mod at the top, then change its settings:
+they apply after about half a second.
 
-Each mod creates a text file in `mods\config`. Edit it with Notepad: changes apply as soon as you save, even while
-playing. Delete the file to get the default values back.
+The same settings are in text files, in `mods\config`. You can also edit them with Notepad: changes apply as
+soon as you save, even while playing. Delete the file to get the default values back.
 
 ## FAQ
 

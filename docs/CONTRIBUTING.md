@@ -42,7 +42,7 @@ If Windows blocks the scripts, start them with `powershell -ExecutionPolicy Bypa
 | `loader/` | Modified PK-ModLoader (`dinput8.dll`) |
 | `mods/<mod-id>/` | `src/`, `test/`, default settings in `config/`, `README.md`, `mod.json` |
 | `shared/game/` | Code used by several mods: inventory, chests, signatures, hooks |
-| `shared/sdk/` | Plugin interface and logger, from PK-ModLoader |
+| `shared/sdk/` | Plugin interface and logger, from PK-ModLoader, and the settings of the Mods tab |
 | `shared/minhook/`, `shared/imgui/` | Third-party libraries, not modified |
 | `shared/test/` | Made-up items for the tests |
 | `examples/empty-plugin/` | Starting point for a new mod |
@@ -60,4 +60,5 @@ If Windows blocks the scripts, start them with `powershell -ExecutionPolicy Bypa
 1. Copy `examples/empty-plugin` to `mods/<mod-id>/src`. The id uses lower case and hyphens.
 2. Write its `CMakeLists.txt`, `README.md`, default settings and `mod.json`. Another mod is a good model.
 3. Add it to the main `CMakeLists.txt` and its tests to `scripts/test.ps1`.
-4. Add it to the README table and to `CHANGELOG.md`.
+4. List its settings for the Mods tab: see [MOD-SETTINGS.md](MOD-SETTINGS.md). Add it to `loader/test/mod_settings_test.cpp`.
+5. Add it to the README table and to `CHANGELOG.md`.
