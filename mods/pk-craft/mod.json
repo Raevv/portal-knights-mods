@@ -4,7 +4,7 @@
   "description": "Craft with the items stored in nearby chests.",
   "version": "0.7.0",
   "status": "beta",
-  "dependencies": ["loader"],
+  "dependencies": ["loader", "pk-menu"],
   "files": [
     { "from": "build:PK_Craft.dll", "to": "mods/plugins/PK_Craft.dll" }
   ],

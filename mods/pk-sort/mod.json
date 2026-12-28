@@ -4,7 +4,7 @@
   "description": "Sort your backpack by category with a button or a key.",
   "version": "0.8.0",
   "status": "beta",
-  "dependencies": ["loader"],
+  "dependencies": ["loader", "pk-menu"],
   "files": [
     { "from": "build:PK_Sort.dll", "to": "mods/plugins/PK_Sort.dll" },
     { "from": "config/pk_sort_button.png", "to": "mods/config/pk_sort_button.png" }

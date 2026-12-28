@@ -2,10 +2,11 @@
 
 One section per release. Each mod has its own version.
 
-## Next release
+## v1.2.0
 
 - **PK Menu 0.1.1** (new): a Mods tab in the game settings, to change the settings of the other mods while
   playing.
+  The mod manager now installs it with any other mod. The other mods have not changed.
 
 ## v1.1.0
 
