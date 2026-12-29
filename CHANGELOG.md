@@ -2,6 +2,12 @@
 
 One section per release. Each mod has its own version.
 
+## v1.5.0
+
+- **PK Compass 0.6.0**: each NPC now has the same icon as above their head in the game: figure, shopping bag, or the colored
+  glow of a quest. NPCs without an icon above their head are no longer on the compass. Other players use the same figure,
+  each in their own color (blue for the first one).
+
 ## v1.4.0
 
 - **Better Movement 0.1.0** (new): hold a key to sprint, and Space jumps instead of dodging while locked on an enemy. Keys and

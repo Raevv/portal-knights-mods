@@ -11,7 +11,7 @@ Quality-of-life and graphics mods for the Windows PC (Steam) version of **Portal
 
 | Mod | What it does | Key | Status |
 | --- | --- | --- | --- |
-| [PK Compass](mods/pk-compass) | Compass at the top of the screen, with NPC and player icons | | beta |
+| [PK Compass](mods/pk-compass) | Compass at the top of the screen, with the icons of NPCs, merchants, quests and players | | beta |
 | [PK Graphics](mods/pk-graphics) | Ambient occlusion, bounced light, tinted shadows, god rays, fog, distant blur | `F9` on/off | beta |
 | [PK Stash](mods/pk-stash) | One click moves backpack items into nearby chests that already hold them | `F6` | beta |
 | [PK Craft](mods/pk-craft) | Craft with the items stored in nearby chests | `F7` fetch only | beta |
