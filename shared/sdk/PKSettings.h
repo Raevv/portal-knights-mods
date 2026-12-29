@@ -27,6 +27,10 @@ constexpr PKSetting Choice(const char* label, const char* section, const char* k
 constexpr PKSetting Key(const char* label, const char* section, const char* key, const char* defaultValue, const char* onlyIf = nullptr) {
     return Choice(label, section, key, defaultValue, "F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12", onlyIf);
 }
+// Any key or mouse button, chosen like in the key bindings of the game. Read it with PKKeys.h.
+constexpr PKSetting Binding(const char* label, const char* section, const char* key, const char* defaultValue, const char* onlyIf = nullptr) {
+    return {PK_SETTING_KEYS, label, section, key, defaultValue, 0, 0, 0, nullptr, onlyIf};
+}
 constexpr PKSetting Color(const char* label, const char* section, const char* key, const char* defaultValue, const char* onlyIf = nullptr) {
     return {PK_SETTING_COLOR, label, section, key, defaultValue, 0, 255, 1, nullptr, onlyIf};
 }

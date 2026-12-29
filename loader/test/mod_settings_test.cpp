@@ -81,5 +81,6 @@ int main() {
     CheckMod("PK_Stash.dll", "pk_stash.ini");
     CheckMod("PK_Sort.dll", "pk_sort.ini");
     CheckMod("PK_Craft.dll", "pk_craft.ini");
+    CheckMod("Better_Movement.dll", "better_movement.ini");
     return g_failures != 0;
 }

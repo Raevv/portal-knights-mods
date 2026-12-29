@@ -24,5 +24,6 @@ Please report problems with this version here, not to JipZeonGit.
 ## Tested in the game
 
 - 1.1.0-raevv.2: the Mods tab with the five mods of this repository.
+- 1.1.0-raevv.4: the Mods tab with Better Movement.
 
 Not tested: the Mods tab with a gamepad or in split screen.

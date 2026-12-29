@@ -2,7 +2,7 @@
   "id": "loader",
   "name": "PK-ModLoader (modified)",
   "description": "Loads the mods when the game starts. Modified version of PK-ModLoader by JipZeonGit.",
-  "version": "1.1.0-raevv.3",
+  "version": "1.1.0-raevv.4",
   "upstream": "https://github.com/JipZeonGit/PK-ModLoader",
   "files": [
     { "from": "build:dinput8.dll", "to": "dinput8.dll" }

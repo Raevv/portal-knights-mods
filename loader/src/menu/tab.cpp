@@ -21,6 +21,7 @@
 #include "MinHook.h"
 #include "catalog.h"
 #include "hooks.h"
+#include "keys.h"
 #include "logger.h"
 #include "signature.h"
 
@@ -165,6 +166,7 @@ void DrawPage(void* ui, int* state) {
     DropDown(ui, state, &index, &label, names);
     if (index < mods.size()) g_selected = index;
     catalog::Mod& mod = mods[g_selected];
+    keys::BeginPage(ui, mod);
 
     Header(ui, mod.name.c_str());
     for (catalog::Item& item : mod.items) {
@@ -179,6 +181,12 @@ void DrawPage(void* ui, int* state) {
         }
         case PK_SETTING_SLIDER: NumberSlider(ui, item, 0, item.label.c_str()); break;
         case PK_SETTING_CHOICE: ChoiceRow(ui, state, item); break;
+        case PK_SETTING_KEYS:
+            if (!keys::Row(ui, item)) {
+                item.shown[0] = item.label + ": " + item.value;
+                Header(ui, item.shown[0].c_str());
+            }
+            break;
         case PK_SETTING_COLOR:
             NumberSlider(ui, item, 0, (item.label + ": red").c_str());
             NumberSlider(ui, item, 1, (item.label + ": green").c_str());
@@ -351,9 +359,12 @@ bool Install() {
         return false;
     }
     // Tab last: without it, nothing changes on screen.
-    return Hook(text, &OnText, g_text, "text") && Hook(page0, &OnPage0, g_page0, "page") &&
+    if (!(Hook(text, &OnText, g_text, "text") && Hook(page0, &OnPage0, g_page0, "page") &&
            Hook(direction, &OnDirection, g_direction, "direction") && Hook(settings, &OnSettings, g_settings, "settings") &&
-           Hook(tab, &OnTab, g_tab, "tab");
+           Hook(tab, &OnTab, g_tab, "tab"))) return false;
+    const uint8_t* bindings;
+    if (Follow((const uint8_t*)settings + 0x109F, bindings, "key bindings")) keys::Install(bindings);
+    return true;
 }
 
 void Remove() { hooks::Remove(); }

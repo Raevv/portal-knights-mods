@@ -2,6 +2,13 @@
 
 One section per release. Each mod has its own version.
 
+## v1.4.0
+
+- **Better Movement 0.1.0** (new): hold a key to sprint, and Space jumps instead of dodging while locked on an enemy. Keys and
+  speed are in the Mods tab. The lock key also locks the enemy with the arrow, without aiming exactly at it.
+- **Loader 1.1.0-raevv.4**: in the Mods tab, a mod can now let you choose any key or mouse button, like in the game's own key
+  bindings. See `docs/MOD-SETTINGS.md`.
+
 ## v1.3.1
 
 - **Loader 1.1.0-raevv.3**: the console window no longer opens with the game. The logs are still in `mods\logs`. The

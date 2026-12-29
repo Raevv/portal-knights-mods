@@ -103,7 +103,7 @@ namespace {
         Logger::Initialize(showConsole, consoleTitleBuf, logFileBuf);
 
         LOG_INFO("=================================================");
-        LOG_INFO("   Portal Knights Native Mod Loader (v1.1.0-raevv.3, modified)");
+        LOG_INFO("   Portal Knights Native Mod Loader (v1.1.0-raevv.4, modified)");
         LOG_INFO("   Architecture: x86-64 Native (Keen Engine)     ");
         LOG_INFO("   GitHub: https://github.com/jipzeongit         ");
         LOG_INFO("=================================================");

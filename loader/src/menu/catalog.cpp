@@ -66,7 +66,7 @@ bool Ask(tPK_GetSettings get, Mod& m, std::vector<PKSetting>& settings) {
 }
 
 bool Convert(const PKSetting& s, Item& i) {
-    if (!s.label || s.type < PK_SETTING_HEADER || s.type > PK_SETTING_COLOR) return false;
+    if (!s.label || s.type < PK_SETTING_HEADER || s.type > PK_SETTING_KEYS) return false;
     i.type = s.type;
     i.label = s.label;
     for (const std::string& part : Split(s.onlyIf ? s.onlyIf : "", '&')) {

@@ -24,7 +24,7 @@ void Check(bool ok, const char* what) {
 
 uint8_t *g_code8, *g_settings, *g_tab, *g_page0, *g_navigate;
 uint8_t* Slot(int n) { return g_code8 + 0x6000 + n * 0x40; }
-enum { kText, kTabButton, kHeader, kSlider, kToggle, kChoice, kDirection };
+enum { kText, kTabButton, kHeader, kSlider, kToggle, kChoice, kDirection, kSend, kLabel, kFinish, kStub };
 
 struct Tab { std::string title; bool selected; };
 struct Row { std::string kind, label; float value, low, high; std::vector<std::string> options; };
@@ -142,6 +142,74 @@ uint64_t FakeSettings(void* ui, int* state) {
     return 0;
 }
 
+// Key bindings screen: only its row, and the capture of a key by the input system.
+uint32_t g_options[0x5A0 / 4];     // of the game: they must never change
+struct Capture { alignas(8) char bytes[0x600]; } g_capture;
+bool g_optionsWritten = false;
+int g_clickColumn = 0;
+std::string g_keysLabel;           // row that waits for a key
+char* Data() { return g_world.bytes + 0x71E0; }
+template <class T> T& In(char* p, size_t at) { return *(T*)(p + at); }
+
+Text* FakeLabel(Text* out, void*, int action, char) {
+    static char s[32];
+    snprintf(s, 32, "action %d", action);
+    *out = {s, s + strlen(s), 0, 0};
+    return out;
+}
+void FakeRow(void* ui, int action, int* view, char* clicked) {
+    Text t;
+    ((Text * (*)(Text*, void*, int, char)) Slot(kLabel))(&t, ui, action, 0);
+    const uint32_t* o = In<uint32_t*>(Data(), 0x428);
+    Row r{"keys", Str(&t)};
+    for (int c = 0; c < 2; ++c) r.options.push_back(std::to_string(o[(c * 0x168 + action * 8) / 4]));
+    r.value = view[0] == 0 && *(char*)&view[1] == Data()[0x430] ? (float)view[2] : -1;  // 8: this row waits
+    g_rows.push_back(r);
+    if (g_touch != r.label) return;
+    clicked[0] = 1;
+    memcpy(clicked + 4, &action, 4);
+    memcpy(clicked + 8, &g_clickColumn, 4);
+}
+void Done(uint32_t player, int canceled, void* context) {
+    if (player == 1 && canceled == 1 && context == &g_capture) Data()[0x430] = 0;
+}
+void FakeSend(void*, uint32_t what, uint32_t action, uint32_t column) {
+    if (what != 0x83CC5B84) return;
+    char* c = g_capture.bytes;
+    memset(c, 0, 0x600);
+    In<int>(c, 0x20) = 1;
+    In<void*>(c, 0x5C8) = (void*)&Done;
+    In<void*>(c, 0x5D0) = c;
+    c[0x5D8] = 1;
+    In<int>(c, 0x5DC) = (uint8_t)column;
+    In<int>(c, 0x5E0) = (uint8_t)action;
+}
+void FakeFinish(char* c) {
+    if (In<int>(c, 0x5E4) != 2) return;
+    g_optionsWritten = true;
+    Done(1, 1, c);
+}
+uint64_t FakeEvent(char* c, const char* event, void*) {
+    const int key = In<int>(const_cast<char*>(event), 0x18);
+    if (key == 0x4E) { c[0x5D8] = 0; Done(1, 1, c); return 1; }          // Escape
+    if (key == 0x4A) { g_optionsWritten = true; Done(1, 1, c); return 1; }  // Backspace
+    In<int>(c, 0x5E8) = key;
+    In<int>(c, 0x5E4) = event[8] == 2 ? 1 : 2;
+    if (event[8] == 3) ((void (*)(char*))Slot(kFinish))(c);
+    return 1;
+}
+uint8_t* g_event;
+void Key(int id) {
+    if (!g_capture.bytes[0x5D8]) return;
+    for (char type : {2, 3}) {
+        if (!g_capture.bytes[0x5D8]) return;
+        char event[0x20] = {};
+        event[8] = type;
+        memcpy(event + 0x18, &id, 4);
+        ((uint64_t(*)(char*, const char*, void*))g_event)(g_capture.bytes, event, nullptr);
+    }
+}
+
 void Jump(uint8_t* at, void* to) {
     const uint8_t jmp[] = {0xFF, 0x25, 0, 0, 0, 0};
     memcpy(at, jmp, 6);
@@ -161,8 +229,8 @@ void Build() {
     g_tab = g_code8 + 0x3000;
     g_page0 = g_code8 + 0x4000;
     void* fakes[] = {(void*)&FakeText, (void*)&FakeTabButton, (void*)&FakeHeader, (void*)&FakeSlider,
-                     (void*)&FakeToggle, (void*)&FakeChoice, (void*)&FakeDirection};
-    for (int i = 0; i < 7; ++i) Jump(Slot(i), fakes[i]);
+                     (void*)&FakeToggle, (void*)&FakeChoice, (void*)&FakeDirection, (void*)&FakeSend, (void*)&FakeLabel, (void*)&FakeFinish};
+    for (int i = 0; i < 10; ++i) Jump(Slot(i), fakes[i]);
 
     // push rbp; push rdi; lea rbp,[rsp-x]; pop rdi; pop rbp; then the real work
     const uint8_t start[] = {0x40, 0x55, 0x57, 0x48, 0x8D, 0xAC, 0x24, 0xE8, 0xFC, 0xFF, 0xFF, 0x5F, 0x5D};
@@ -189,6 +257,26 @@ void Build() {
     Call(g_page0 + 0x395, Slot(kSlider));
     Call(g_page0 + 0x3C0, Slot(kToggle));
     Call(g_page0 + 0x42F, Slot(kChoice));
+
+    // The key bindings screen, called from the settings.
+    uint8_t *bindings = g_code8 + 0x5000, *row = g_code8 + 0x7000;
+    g_event = g_code8 + 0x7400;
+    Call(g_settings + 0x109F, bindings);
+    Call(bindings + 0x1800, row);
+    Call(bindings + 0x1D40, Slot(kSend));
+    Jump(row, (void*)&FakeRow);
+    Call(row + 0x197, Slot(kLabel));
+    // The game's first instructions, then the opposite, then the real work.
+    const uint8_t event1[] = {0x40, 0x56, 0x57, 0xB8, 0x28, 0, 0, 0}, event2[] = {0x48, 0x2B, 0xE0, 0x48, 0x8B, 0xF2, 0x48, 0x8B, 0xF9, 0x8B, 0x12, 0x49, 0x8B, 0xC8,
+                  0x48, 0x89, 0xF2, 0x48, 0x89, 0xF9, 0x48, 0x83, 0xC4, 0x28, 0x5F, 0x5E};
+    memcpy(g_event, event1, sizeof(event1));
+    Call(g_event + 8, Slot(kStub));
+    *Slot(kStub) = 0xC3;
+    memcpy(g_event + 13, event2, sizeof(event2));
+    Jump(g_event + 13 + sizeof(event2), (void*)&FakeEvent);
+    Call(g_event + 0xEB, Slot(kFinish));
+    for (uint32_t& o : g_options) o = 1234;
+    *(void**)(g_world.bytes + 0x71E0 + 0x428) = g_options;
     FlushInstructionCache(GetCurrentProcess(), g_code8, sizeof(g_code));
 
     g_soundTable[0x98 / 8] = (void*)&FakePlay;
@@ -299,7 +387,7 @@ int main(int argc, char**) {
     Check(g_sounds == 1 && g_page == -1 && !g_rows.empty(), "click on Mods from the first tab: our page and one sound");
     Frame();
     Check(Selected() == "Mods" && g_state[0] == 0 && g_state[1] == 0 && g_sounds == 0, "only Mods looks open, with its own scroll position");
-    Check(g_rows[0].label == "Mod" && g_rows[0].options == std::vector<std::string>{"PK Graphics", "PK Stash", "Unusual Mod"}, "each installed mod has its own entry");
+    Check(g_rows[0].label == "Mod" && g_rows[0].options == std::vector<std::string>{"PK Graphics", "Better Movement", "PK Stash", "Unusual Mod"}, "each installed mod has its own entry");
     Check(g_rows[1].kind == "header" && g_rows[1].label == "PK Graphics", "the page starts with the name of the mod");
     g_state[1] = 2222;
     ClickTab("#717BBC2F");
@@ -377,6 +465,57 @@ int main(int argc, char**) {
     Check(still, "a list of 12 keys opens without scrolling forever");
     Check(((float*)g_state)[6] == 700 && ((float*)g_state)[8] == 373, "room for 5 lines under the page");
     g_openList = "";
+
+    // Keys chosen like in the game's own screen.
+    const char* movement = "mods\\config\\better_movement.ini";
+    Touch("Mod", 0, "Better Movement");
+    r = Find("Sprint (hold)");
+    const std::string none = "2147483647";
+    Check(r && r->kind == "keys" && r->options == std::vector<std::string>{"123", none} && r->value == 0x2D, "key row: R from the default settings");
+    r = Find("Dodge");
+    Check(r && r->options[0] == "62", "key row: Left Shift");
+    g_clickColumn = 0;
+    Touch("Sprint (hold)");
+    r = Find("Press a key");
+    Check(r && r->value == 8 && Find("Dodge")->value == 0x2D, "click: this row waits for a key, the other one does not");
+    Frame();
+    Check(Find("Press a key") != nullptr, "still waiting");
+    Key(0x81);
+    Frame();
+    Sleep(300);
+    Check(Find("Sprint (hold)") && Find("Sprint (hold)")->options[0] == "129" && Value(movement, "Movement", "SprintKey") == "X", "new key shown and written");
+    g_clickColumn = 1;
+    Touch("Sprint (hold)");
+    Key(0x36);
+    Frame();
+    Sleep(300);
+    Check(Value(movement, "Movement", "SprintKey") == "X,MouseButton4", "second key: a mouse button");
+    g_clickColumn = 0;
+    Touch("Sprint (hold)");
+    Key(0x4E);
+    Frame();
+    Touch("Sprint (hold)");
+    Key(0x40000018);  // mouse wheel
+    Frame();
+    Sleep(300);
+    Check(Value(movement, "Movement", "SprintKey") == "X,MouseButton4" && Find("Sprint (hold)"), "Escape and the wheel change nothing");
+    Touch("Sprint (hold)");
+    Key(0x3E);
+    Frame();
+    Sleep(300);
+    Check(Value(movement, "Movement", "SprintKey") == "LeftShift,MouseButton4" && Value(movement, "Movement", "DodgeKey") == "None", "a key is used only once in a mod");
+    Touch("Sprint (hold)");
+    Key(0x4A);
+    Frame();
+    Sleep(300);
+    Check(Value(movement, "Movement", "SprintKey") == "None,MouseButton4" && Find("Sprint (hold)")->options[0] == none, "Backspace removes the key");
+    bool same = !g_optionsWritten && In<uint32_t*>(Data(), 0x428) == g_options;
+    for (uint32_t o : g_options) same = same && o == 1234;
+    Check(same, "the options of the game never change");
+    FakeSend(nullptr, 0x83CC5B84, 3, 0);  // the game's own screen
+    Key(0x81);
+    Check(g_optionsWritten, "the game's own key bindings still work");
+    Touch("Mod", 0, "PK Stash");
 
     // The player, or the mod itself, edits the file.
     Write(stash, "[Stash]\r\nEnabled=0\r\nKey=G\r\nDistance=450\r\nButton=1\r\n");

@@ -39,6 +39,7 @@ up to 10 times per second while a slider moves. Never keep the file open.
 | `pk::Slider(label, section, key, default, min, max, step)` | Slider with its number | `45`, `0.25` |
 | `pk::Choice(label, section, key, default, "Low\|Medium\|High")` | Drop-down list | The option |
 | `pk::Key(label, section, key, default)` | F1 to F12 | `F5` |
+| `pk::Binding(label, section, key, default)` | Row of the game's key bindings: any key or mouse button, and a second one | `R`, `R,MouseButton4`, `None` |
 | `pk::Color(label, section, key, default)` | Red, green and blue sliders | `184,178,199` |
 
 - The last argument is optional: the line only shows up if a condition is true, such as `"MyMod.Button=1"`. Join several
@@ -46,6 +47,8 @@ up to 10 times per second while a slider moves. Never keep the file open.
 - Give the same default values as in the code of the mod. They are used when the file does not have the key.
 - A value typed by hand, outside the slider or the list, is kept until the player changes it.
 - Texts are in English, and short.
+- `pk::Binding` needs the loader 1.1.0-raevv.4 or later: older ones leave the line out. Include `PKKeys.h` to read the value
+  (`pk::ReadKeys`) and to know if the key is held (`pk::IsDown`). It lists the names of the keys.
 
 `examples/empty-plugin` is a complete example.
 

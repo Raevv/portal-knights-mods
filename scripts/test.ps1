@@ -17,9 +17,10 @@ $runs = @(
     @{ Name = 'craft-chests';     Exe = 'chests_test';    Dlls = 'PK_Craft' }
     @{ Name = 'craft-together';   Exe = 'together_test';  Dlls = 'PK_Craft', 'PK_Sort' }
     @{ Name = 'default-config';   Exe = 'default_config_test'; Dlls = 'pk-graphics', 'PK_Craft', 'PK_Sort', 'PK_Stash'; Configs = $true }
-    @{ Name = 'menu';             Exe = 'menu_test';      Dlls = 'dinput8'; Plugins = 'test_bad', 'test_graphics', 'test_stash', 'test_unusual'; Configs = $true }
+    @{ Name = 'movement';         Exe = 'movement_test';  Dlls = 'Better_Movement'; Configs = $true }
+    @{ Name = 'menu';             Exe = 'menu_test';      Dlls = 'dinput8'; Plugins = 'test_bad', 'test_graphics', 'test_movement', 'test_stash', 'test_unusual'; Configs = $true }
     @{ Name = 'menu-empty';       Exe = 'menu_test';      Dlls = 'dinput8'; Mode = 'empty' }
-    @{ Name = 'mod-settings';     Exe = 'mod_settings_test'; Dlls = 'pk-graphics', 'PK_Compass', 'PK_Craft', 'PK_Sort', 'PK_Stash'; Configs = $true }
+    @{ Name = 'mod-settings';     Exe = 'mod_settings_test'; Dlls = 'pk-graphics', 'PK_Compass', 'PK_Craft', 'PK_Sort', 'PK_Stash', 'Better_Movement'; Configs = $true }
     foreach ($m in 'normal', 'undo', 'failures', 'elsewhere', 'coop', 'guest') {
         @{ Name = "craft-$m"; Exe = 'transfer_test'; Dlls = 'PK_Craft'; Mode = $m }
     }

@@ -1,0 +1,14 @@
+{
+  "id": "better-movement",
+  "name": "Better Movement",
+  "description": "Hold a key to sprint, jump while locked on an enemy, and lock enemies more easily.",
+  "version": "0.1.0",
+  "status": "beta",
+  "dependencies": ["loader"],
+  "files": [
+    { "from": "build:Better_Movement.dll", "to": "mods/plugins/Better_Movement.dll" }
+  ],
+  "configFiles": ["mods/config/better_movement.ini"],
+  "obsoleteFiles": [],
+  "licenses": ["minhook"]
+}

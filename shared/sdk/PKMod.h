@@ -33,6 +33,7 @@ enum PKSettingType {
     PK_SETTING_SLIDER = 2,  // number from "minimum" to "maximum"
     PK_SETTING_CHOICE = 3,  // one of the "options"
     PK_SETTING_COLOR  = 4,  // three sliders, writes red,green,blue from 0 to 255
+    PK_SETTING_KEYS   = 5,  // row of the game's key bindings: "R", "R,MouseButton4" or "None" (PKKeys.h)
 };
 
 struct PKSetting {
