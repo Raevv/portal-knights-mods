@@ -4,6 +4,7 @@
 #include <cfloat>
 #include <cmath>
 
+#include "images.h"
 #include "imgui.h"
 
 namespace {
@@ -62,6 +63,34 @@ void Silhouette(ImDrawList* dl, float cx, float cy, float height, ImU32 fill, Im
     dl->AddPolyline(p, n, outline, ImDrawFlags_Closed, thickness);
 }
 
+void DrawImage(ImDrawList* dl, unsigned long long texture, float cx, float cy, float size, ImU32 color) {
+    const float h = size * 0.5f;
+    dl->AddImage((ImTextureID)texture, ImVec2(cx - h, cy - h), ImVec2(cx + h, cy + h), ImVec2(0, 0), ImVec2(1, 1), color);
+}
+
+// Glow behind the icon of an NPC with a quest: colors, sizes and speeds of the game.
+void DrawGlow(ImDrawList* dl, const game::Icon& icon, float cx, float cy, float size, float alpha) {
+    constexpr double kTurn = 6.283185307179586;
+    int r = 255, g = 102, b = 0;                                       // orange
+    if (icon.specialQuest) { r = 160; g = 45; b = 171; }               // purple
+    float glow = size;
+    if (icon.glow == game::Glow::Available) {                          // new quest: pulses
+        const float pulse = (float)std::fabs(std::sin(std::fmod(ImGui::GetTime(), 1.5) / 1.5 * kTurn));
+        glow *= 1.0f + 2.0f * (2.0f + 4.0f * pulse) / 24.0f;
+    } else if (icon.glow == game::Glow::Active) {                      // quest in progress: still and faint
+        glow *= 1.0f + 2.0f * 2.0f / 36.0f;
+        alpha *= 0.45f;
+    } else {                                                           // quest to hand in: green, pulses
+        const float pulse = (float)std::sin(std::fmod(ImGui::GetTime(), 0.75) / 0.75 * kTurn);
+        glow *= 1.0f + 0.2f * (1.0f + pulse);
+        r = 51; g = 170; b = 51;
+    }
+    if (const auto texture = images::Find(game::Image::Glow, glow))
+        DrawImage(dl, texture, cx, cy, glow, Color(r, g, b, alpha));
+    else
+        dl->AddCircle(ImVec2(cx, cy), glow * 0.45f, Color(r, g, b, alpha), 0, std::max(1.5f, size * 0.08f));
+}
+
 void DrawIcon(ImDrawList* dl, const CompassIcon& c, float cx, float cy, float fullHeight, float alpha,
               const Config& cfg) {
     // 0 = very close, 1 = far away, with a smooth transition.
@@ -70,9 +99,22 @@ void DrawIcon(ImDrawList* dl, const CompassIcon& c, float cx, float cy, float fu
     const float height = fullHeight * (1.0f + (cfg.farSize - 1.0f) * t);
     alpha *= 1.0f + (cfg.farAlpha - 1.0f) * t;
 
-    int r = 255, g = 255, b = 255;                                                  // NPC: white
-    if (c.icon.kind == game::IconKind::Shop)   { r = 255; g = 214; b = 90; }        // merchant: gold
-    if (c.icon.kind == game::IconKind::Player) { r = 90;  g = 190; b = 255; }       // player: blue
+    // NPCs keep the colors of the game. Each other player has their own color.
+    static const int kPlayers[4][3] = {{90, 190, 255}, {255, 95, 85}, {110, 225, 110}, {255, 205, 70}};
+    const bool player = c.icon.kind == game::IconKind::Player;
+    const int* color = kPlayers[c.icon.playerNumber & 3];
+    int r = 255, g = 255, b = 255;
+    if (player) { r = color[0]; g = color[1]; b = color[2]; }
+
+    // The game's images have an empty margin: at this size, the figure is as tall as the drawn one.
+    const float size = height * 1.2f;
+    if (!player && c.icon.glow != game::Glow::None) DrawGlow(dl, c.icon, cx, cy, size, alpha);
+    if (const auto texture = images::Find(player ? game::Image::Npc : c.icon.image, size)) {
+        DrawImage(dl, texture, cx, cy, size, Color(r, g, b, alpha));
+        return;
+    }
+    // The game's image is not available: a drawn figure, gold for a merchant.
+    if (!player && c.icon.image == game::Image::Shop) { g = 214; b = 90; }
     Silhouette(dl, cx, cy, height, Color(r, g, b, alpha), Color(0, 0, 0, alpha * 0.8f),
                std::max(1.0f, height * 0.07f));
 }

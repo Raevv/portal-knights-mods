@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -106,6 +107,64 @@ static void SetupEntities() {
     Put(g_client, 0x4CDF0, (uint64_t)g_pools.data());
     Put(g_client, 0x583F8, (uint64_t)g_markers.data());
     Put(g_client, 0x1470, (uint16_t)0);
+}
+
+// --- Fake interface: images, quests and options --------------------------
+
+static std::vector<uint64_t> g_app(0x400 / 8), g_context(0x3400 / 8), g_screen(0x10000 / 8), g_imageTable(0x600 / 8),
+    g_options(8), g_quests(2 * 0x6D0 / 8), g_questInfo(0x100 / 8), g_goals(4);
+static std::vector<uint64_t> g_entries[3], g_objects[3];
+static ID3D11Texture2D* g_textures[3];
+static ID3D11ShaderResourceView* g_views[3];
+constexpr size_t kUi = 0xE60;
+
+// 0 = NPC: white disc. 1 = merchant: cyan square, colors multiplied by the opacity. 2 = glow: soft white disc.
+static void SetupInterface(ID3D11Device* dev) {
+    const size_t slots[3] = {0x558, 0x580, 0x10};
+    for (int n = 0; n < 3; ++n) {
+        const int size = n == 2 ? 256 : 64;
+        std::vector<unsigned char> px((size_t)size * size * 4);
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x) {
+                unsigned char* p = &px[((size_t)y * size + x) * 4];
+                const double r = hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+                double a = n == 0 ? (r < 0.6) : n == 1 ? (fabs(x - 31.5) < 24 && fabs(y - 31.5) < 24 ? 1.0 : 0.0) : fmax(0, 1 - r * r * r);
+                p[0] = n == 1 ? 0 : 255; p[1] = p[2] = (unsigned char)(n == 1 ? 255 * a : 255); p[3] = (unsigned char)(255 * a);
+            }
+        D3D11_TEXTURE2D_DESC d = {};
+        d.Width = d.Height = size; d.MipLevels = d.ArraySize = 1; d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1; d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        const D3D11_SUBRESOURCE_DATA data = {px.data(), (UINT)size * 4, 0};
+        dev->CreateTexture2D(&d, &data, &g_textures[n]);
+        dev->CreateShaderResourceView(g_textures[n], nullptr, &g_views[n]);
+        g_objects[n].assign(9, 0); g_entries[n].assign(6, 0);
+        Put(g_objects[n], 0x10, size); Put(g_objects[n], 0x14, size);
+        g_objects[n][6] = (uint64_t)g_textures[n]; g_objects[n][7] = (uint64_t)g_views[n];
+        g_entries[n][0] = (uint64_t)g_objects[n].data();
+        g_imageTable[slots[n] / 8] = (uint64_t)g_entries[n].data();
+    }
+    g_block[3] = (uint64_t)g_app.data();
+    g_app[0x3C8 / 8] = (uint64_t)g_context.data();
+    g_context[0x3360 / 8] = (uint64_t)g_screen.data();
+    g_screen[0xF470 / 8] = (uint64_t)g_imageTable.data();
+    g_screen[(kUi + 0x1D0) / 8] = (uint64_t)g_client.data() + 0x537C0;
+    g_screen[(kUi + 0x420) / 8] = (uint64_t)g_options.data();
+    Put(g_options, 0x24, 1.0f);
+    g_screen[(kUi + 0x510) / 8] = (uint64_t)g_quests.data();
+    g_screen[(kUi + 0x518) / 8] = 2;
+    // The first quest is another one. The second one, 0xABCD, wants 2 objects.
+    static uint64_t other[0x20] = {0x1111};
+    g_quests[0x628 / 8] = (uint64_t)other;
+    Put(g_quests, 0x6D0 + 0x628, (uint64_t)g_questInfo.data());
+    Put(g_quests, 0x6D0 + 0x6C0, (uint64_t)1);
+    g_questInfo[0] = 0xABCD;
+    g_questInfo[3] = (uint64_t)g_goals.data();
+    Put(g_goals, 4, (uint16_t)2);
+}
+static void RemoveInterface() {
+    g_block[3] = 0;
+    for (auto*& v : g_views) { v->Release(); v = nullptr; }
+    for (auto*& t : g_textures) { t->Release(); t = nullptr; }
 }
 
 static int g_fail = 0;
@@ -285,6 +344,7 @@ static void TestIcons(Gfx& g) {
     char msg[160];
 
     // Real list noted in game on 2026-12-27: 5 NPCs, 17 icons.
+    // Only one has an icon above its head: the game draws nothing for types 6 (option off) and 10.
     AddMarker(0x168, 6, 98.5f, 66.1f, 120.5f); AddMarker(0x168, 10, 98.5f, 66.1f, 120.5f);
     AddMarker(0xA5, 6, 79.5f, 55.1f, 149.5f);
     for (int i = 0; i < 6; ++i) AddMarker(0xA5, 10, 79.5f, 55.1f, 149.5f);
@@ -297,7 +357,7 @@ static void TestIcons(Gfx& g) {
     SetHeading(20.8);
     Frames(g, 80);
     MeasureIcon(g, 'w', 0, 1, "test_real_scene.bmp");
-    Check(LogContains("On the island: 5 NPC(s), 0 other player(s)."), "real scene: 5 NPCs, duplicates and markers ignored");
+    Check(LogContains("On the island: 1 NPC(s), 0 other player(s)."), "real scene: only the NPC with an icon above its head");
 
     // A single NPC, farther and farther away: smaller and fainter.
     double lastPeak = 999; int lastHeight = 999; bool shrinks = true, fades = true;
@@ -373,6 +433,111 @@ static void TestIcons(Gfx& g) {
     Frames(g, 40);
 }
 
+// Average color of the 9 pixels at an offset (in pixels of a 1080p screen) from the middle of the bar.
+struct Rgb { int r, g, b; };
+static Rgb ColorAt(Gfx& g, double dx) {
+    std::vector<unsigned char> px; UINT w, h;
+    g.Pixels(px, w, h);
+    const int cx = (int)(w * 0.5 + dx * h / 1080.0), cy = (int)(h * (0.015 + 23.0 / 1080));
+    int s[3] = {};
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) for (int c = 0; c < 3; ++c) s[c] += px[((size_t)(cy + y) * w + cx + x) * 4 + c];
+    return {s[0] / 9, s[1] / 9, s[2] / 9};
+}
+
+// The images of the game, one NPC straight ahead (east: no letter close to the glow).
+static void TestGameImages(Gfx& g) {
+    const float me[3] = {84.0603f, 66.0f, 118.5719f};
+    g_types[8 * 16 + 0x58 / 8] = 0; Put(g_types, 8 * 0x80 + 0x58, 0x68C0A374u);  // undo the previous test
+    g_players.heads[1][0] = 0;
+    MovePlayer(1, me[0], 66, me[2] - 9);
+    SetHeading(67);
+    auto show = [&](uint32_t type, uint32_t quest, uint32_t state) {
+        ClearMarkers();
+        const double a = 67 / 57.29577951308232;
+        AddMarker(0xD1, type, (float)(me[0] + 5 * sin(a)), 66, (float)(me[2] + 5 * cos(a)));
+        Put(g_markers, 0xC, quest); Put(g_markers, 0x10, state);
+        Frames(g, 60);
+    };
+    char msg[160];
+    auto check = [&](bool ok, const char* what, Rgb a, Rgb b) {
+        snprintf(msg, sizeof(msg), "%s (center %d,%d,%d, edge %d,%d,%d)", what, a.r, a.g, a.b, b.r, b.g, b.b);
+        Check(ok, msg);
+    };
+    SetupInterface(g.dev);
+    show(10, 0, 0);
+    const Rgb bg = ColorAt(g, 19);  // the bar without an icon: the glow is measured against it
+    auto near_ = [&](Rgb a) { return abs(a.r - bg.r) + abs(a.g - bg.g) + abs(a.b - bg.b) < 12; };
+    auto isOrange = [&](Rgb a, int least) { return a.r - bg.r > least && a.r - bg.r > 2 * (a.g - bg.g) && a.b <= bg.b; };
+    show(2, 0, 0);
+    Rgb c = ColorAt(g, 0), e = ColorAt(g, 19);
+    g.Capture("test_image_npc.bmp");
+    check(c.r > 215 && c.b > 215 && near_(e), "NPC: image of the game, no glow", c, e);
+    show(3, 0, 0);
+    c = ColorAt(g, 0); e = ColorAt(g, 14);
+    g.Capture("test_image_shop.bmp");
+    check(c.r < 60 && c.g > 200 && c.b > 200 && e.g > 200, "merchant: its own image", c, e);
+    Check(LogContains("Game icon copied: merchant, 64 x 64, premultiplied.") && LogContains("Game icon copied: NPC, 64 x 64."),
+          "both kinds of transparency recognized");
+    show(4, 0x9999, 2);
+    int low = 999, high = 0;
+    bool orange = true;
+    for (int i = 0; i < 60; ++i) {
+        Frames(g, 4);
+        e = ColorAt(g, 23);
+        orange &= isOrange(e, 30);
+        low = std::min(low, e.r); high = std::max(high, e.r);
+    }
+    c = ColorAt(g, 0);
+    g.Capture("test_image_quest.bmp");
+    check(orange && high > low + 8 && c.g > 215, "new quest: white image, orange glow that pulses", c, e);
+    show(4, 0xABCD, 4);
+    c = ColorAt(g, 0); e = ColorAt(g, 18);
+    check(isOrange(e, 30) && e.r < low + 20 && c.g > 215, "quest in progress: goal not reached, faint orange", c, e);
+    Put(g_quests, 0x6D0 + 0x648, (uint64_t)2);
+    Frames(g, 5);
+    c = ColorAt(g, 0); e = ColorAt(g, 18);
+    g.Capture("test_image_ready.bmp");
+    check(e.g - bg.g > 30 && e.g - bg.g > 2 * (e.r - bg.r) && e.b <= bg.b && c.r > 215, "quest to hand in: green", c, e);
+    Put(g_questInfo, 0x80, 3u); Put(g_markers, 0x10, 2u);
+    Frames(g, 5);
+    e = ColorAt(g, 20);
+    check(e.b > e.g + 40 && e.r > e.g + 30, "special quest: purple", c, e);
+    Put(g_options, 0x24, 0.0f);
+    Frames(g, 5);
+    e = ColorAt(g, 20);
+    check(near_(e), "no glow when the game option is off", c, e);
+    Put(g_options, 0x24, 1.0f);
+    // Merchant with a quest: two markers for the same NPC.
+    show(4, 0x9999, 2);
+    AddMarker(0xD1, 3, me[0] + 5 * sinf(67 / 57.29578f), 66, me[2] + 5 * cosf(67 / 57.29578f));
+    Frames(g, 5);
+    c = ColorAt(g, 0); e = ColorAt(g, 23);
+    check(c.r < 60 && c.g > 200 && isOrange(e, 30), "merchant with a quest: its bag and the glow", c, e);
+    show(10, 0, 0);
+    Frames(g, 20);
+    Check(MeasureIcon(g, 'w').weight == 0, "nothing above the head: nothing on the compass");
+    // The other player: the game's figure, in blue.
+    ClearMarkers();
+    MovePlayer(1, me[0] + 5 * sinf(67 / 57.29578f), 66, me[2] + 5 * cosf(67 / 57.29578f));
+    Frames(g, 60);
+    c = ColorAt(g, 0); e = ColorAt(g, 19);
+    check(c.r < 120 && c.b > 215 && near_(e), "other player: same figure, in blue", c, e);
+    MovePlayer(1, me[0], 66, me[2] - 9);
+    // An address that is not a texture: drawn figure, the compass stays.
+    const uint64_t good = g_objects[0][7];
+    g_objects[0][7] = (uint64_t)g_goals.data();
+    show(2, 0, 0);
+    Check(LogContains("Could not copy the game icon: NPC.") && MeasureIcon(g, 'w', 0.45, 0.55).weight > 500,
+          "wrong address: a drawn figure replaces the image");
+    g_objects[0][7] = good;
+    g_screen[(kUi + 0x1D0) / 8] = 0;  // not the interface we expect
+    Frames(g, 5);
+    Check(MeasureIcon(g, 'w', 0.45, 0.55).weight > 500, "unknown interface: the icons are still there");
+    ClearMarkers();
+    RemoveInterface();
+    Frames(g, 40);
+}
+
 // Expected position of N: 180 degrees visible over 36% of the width.
 static void CheckHeading(Gfx& g, double deg, const char* file) {
     SetHeading(deg);
@@ -438,6 +603,7 @@ int main() {
     Check(g.Capture("test_south.bmp").red == 0, "facing south, N is not visible");
 
     TestIcons(g);
+    TestGameImages(g);
 
     // Continuous turn in steps of 0.25 degrees through 360: the N must
     // move steadily, without a jump.

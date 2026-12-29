@@ -17,6 +17,7 @@
 #include "compass.h"
 #include "config.h"
 #include "game.h"
+#include "images.h"
 #include "PKMod.h"
 #include "logger.h"
 #include "imgui.h"
@@ -65,6 +66,7 @@ template <class T> void SafeRelease(T*& p) {
 // --- Dear ImGui ------------------------------------------------------------
 
 void ShutdownImGui() {
+    images::Release();
     if (ImGui::GetCurrentContext()) {
         if (ImGui::GetIO().BackendRendererUserData) ImGui_ImplDX11_Shutdown();
         ImGui::DestroyContext();
@@ -138,13 +140,14 @@ void DrawHud(float width, float height, float dt) {
     static game::Snapshot snap;
     static float fade = 0.0f, missing = 1.0f;
     static bool wasFound = false;
-    static int loggedNpcs = -1, loggedPlayers = -1;
+    static int loggedNpcs = -1, loggedPlayers = -1, loggedShops = 0, loggedQuests = 0;
 
     const Config& cfg = GetConfig();
     static game::Snapshot now;
     if (game::Read(now)) {
         snap = now;
         missing = 0.0f;
+        images::Update(g_device, g_context, now);
     } else {
         missing += dt;
     }
@@ -156,13 +159,22 @@ void DrawHud(float width, float height, float dt) {
     }
     if (!found) snap.iconCount = 0;
 
-    int npcs = 0, players = 0;
-    for (int i = 0; i < snap.iconCount; ++i)
+    int npcs = 0, players = 0, shops = 0, quests = 0;
+    for (int i = 0; i < snap.iconCount; ++i) {
         ++(snap.icons[i].kind == game::IconKind::Player ? players : npcs);
+        shops += snap.icons[i].image == game::Image::Shop;
+        quests += snap.icons[i].glow != game::Glow::None;
+    }
     if (npcs != loggedNpcs || players != loggedPlayers) {
         loggedNpcs = npcs;
         loggedPlayers = players;
         LOG_INFO("On the island: %d NPC(s), %d other player(s).", npcs, players);
+    }
+
+    if (shops != loggedShops || quests != loggedQuests) {
+        loggedShops = shops;
+        loggedQuests = quests;
+        LOG_INFO("Among them: %d merchant(s), %d with a quest.", shops, quests);
     }
 
     UpdateIcons(snap, dt, cfg);
@@ -454,14 +466,14 @@ void PkCompass_AssertFail(const char* expr, const char* file, int line) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name        = "PK Compass";
-    info->version     = "0.5.0";
+    info->version     = "0.6.0";
     info->author      = "Raevv";
     info->description = "Compass at the top of the screen, with NPC and player icons (read only).";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {
     Logger::Initialize(false, "pk_compass.log");
-    LOG_INFO("PK Compass 0.5.0: starting.");
+    LOG_INFO("PK Compass 0.6.0: starting.");
     game::Init();  // if this fails, the compass simply stays hidden
     if (!InstallHooks()) {
         LOG_ERROR("Compass not installed. The game goes on without it.");

@@ -37,7 +37,18 @@ struct Marker {
     float distance; uint32_t pad3[3];
 };
 static_assert(sizeof(Marker) == 0x40, "size of an icon in the game");
-constexpr uint32_t kMarkerNpcShop = 3;
+
+// Data of the game's interface: it holds its images, the quests and the options.
+//   block B -> [B+18] -> [+3C8] -> [+3360] = interface -> [+F470] = table of images
+constexpr uintptr_t kApp = 0x18, kAppContext = 0x3C8, kInterface = 0x3360;
+constexpr uintptr_t kImages = 0xF470, kPlayerUi = 0xE60;               // in the interface
+constexpr uintptr_t kUiHud = 0x1D0, kUiOptions = 0x420, kUiQuests = 0x510, kUiQuestCount = 0x518;  // in the player's part
+constexpr uintptr_t kClientHud = 0x537C0;                              // in Client: same address as [kUiHud]
+constexpr uintptr_t kOptionTutorial = 0x20, kOptionGlow = 0x24;
+constexpr uintptr_t kImageOffset[kImageCount] = {0x558, 0x580, 0x568, 0x570, 0x578, 0x10};
+constexpr uintptr_t kQuestSize = 0x6D0, kQuestInfo = 0x628, kQuestDone = 0x648, kQuestGoals = 0x6C0;
+constexpr uintptr_t kInfoGoals = 0x18, kInfoKind = 0x80;
+constexpr uint32_t kSpecialQuest = 3;
 
 // Entities: registry of component types, then one pool per type.
 constexpr uintptr_t kLocalEntity = 0x1470, kTypeRegistry = 0x4CD68, kPools = 0x4CDF0;
@@ -141,10 +152,98 @@ template <class F> void ForEachComponent(uintptr_t client, ComponentType& type, 
     }
 }
 
+// --- Same icon as above the NPC's head ------------------------------------
+
+struct Ui {
+    uintptr_t player = 0;     // our player's part, 0 if the interface was not found
+    bool glow = true;         // game option: opacity of the quest markers above 0
+    bool tutorial = false;    // game option
+};
+
+Ui ReadUi(uintptr_t client, Snapshot& out) {
+    Ui ui;
+    uintptr_t app, context, screen, hud, options, table;
+    for (ImageSource& s : out.images) s = ImageSource{};
+    // The interface points to the HUD data of our Client: this proves that we read the right object.
+    if (!ReadPointer(g_block + kApp, app) || !ReadPointer(app + kAppContext, context) ||
+        !ReadPointer(context + kInterface, screen) || !ReadPointer(screen + kPlayerUi + kUiHud, hud) ||
+        hud != client + kClientHud)
+        return ui;
+    ui.player = screen + kPlayerUi;
+    if (ReadPointer(ui.player + kUiOptions, options)) {
+        float opacity;
+        uint8_t tutorial;
+        if (Read(options + kOptionGlow, opacity)) ui.glow = opacity > 0.0f;
+        if (Read(options + kOptionTutorial, tutorial)) ui.tutorial = tutorial != 0;
+    }
+    if (!ReadPointer(screen + kImages, table)) return ui;
+    for (int i = 0; i < kImageCount; ++i) {
+        uintptr_t entry, object;
+        struct { uint32_t width, height; uint64_t other[3]; uint64_t texture, view; } t;
+        static_assert(sizeof(t) == 0x30, "part of a texture in the game");
+        if (ReadPointer(table + kImageOffset[i], entry) && ReadPointer(entry, object) && Read(object + 0x10, t) &&
+            t.texture >= 0x10000 && t.view >= 0x10000 && (t.view & 7) == 0 && t.width >= 8 && t.width <= 1024 &&
+            t.height >= 8 && t.height <= 1024)
+            out.images[i] = {(uintptr_t)t.view, t.width, t.height};
+    }
+    return ui;
+}
+
+// Image the game draws for a type of marker. False: it draws nothing above the head.
+// Same choice as the game's own function (FUN_140571720).
+bool ImageOf(const Marker& m, const Ui& ui, Image& image) {
+    switch (m.type) {
+        case 2: case 4: case 5: image = Image::Npc; return true;       // NPC, quest, NPC who can move in
+        case 3: image = Image::Shop; return true;
+        case 6: image = Image::Tutorial; return ui.tutorial && m.questState != 0;
+        case 7: image = ui.glow ? Image::BossKeyNpc : Image::Npc; return true;
+        case 8: image = Image::BossKeyHelper; return true;
+        default: return false;
+    }
+}
+
+struct Quest { bool special = false, goalsReached = true; };
+
+Quest ReadQuest(const Ui& ui, uint32_t id) {
+    Quest q;
+    uintptr_t list, info, goals;
+    uint64_t count, goalCount;
+    if (!ui.player || !id || !ReadPointer(ui.player + kUiQuests, list) || !Read(ui.player + kUiQuestCount, count) || count > 512)
+        return q;
+    for (uint64_t i = 0; i < count; ++i) {
+        const uintptr_t quest = list + (uintptr_t)i * kQuestSize;
+        uint32_t questId, kind;
+        if (!ReadPointer(quest + kQuestInfo, info) || !Read(info, questId)) return q;
+        if (questId != id) continue;
+        q.special = Read(info + kInfoKind, kind) && kind == kSpecialQuest;
+        if (!Read(quest + kQuestGoals, goalCount) || goalCount > 7 || !ReadPointer(info + kInfoGoals, goals)) return q;
+        for (uint64_t g = 0; g < goalCount; ++g) {
+            uint64_t done;
+            uint16_t wanted;
+            if (Read(quest + kQuestDone + (uintptr_t)g * 0x10, done) && Read(goals + 4 + (uintptr_t)g * 8, wanted) &&
+                done < wanted)
+                q.goalsReached = false;
+        }
+        return q;
+    }
+    return q;
+}
+
+Glow GlowOf(const Marker& m, const Ui& ui, bool& special) {
+    if (!ui.glow || m.type < 2 || m.type > 7 || m.type == 6) return Glow::None;
+    if (m.questState != 2 && m.questState != 3 && m.questState != 4 && m.questState != 6) return Glow::None;
+    const Quest q = ReadQuest(ui, m.questId);
+    special = q.special;
+    if (m.questState == 2) return Glow::Available;
+    if (m.questState == 4 && q.goalsReached) return Glow::Ready;
+    return Glow::Active;
+}
+
 void AddIcon(Snapshot& out, uint16_t entity, IconKind kind, const float (&pos)[3], const float (&from)[3]) {
     if (out.iconCount >= Snapshot::kMaxIcons || !ValidPosition(pos)) return;
     const float dx = pos[0] - from[0], dy = pos[1] - from[1], dz = pos[2] - from[2];
     Icon& icon = out.icons[out.iconCount++];
+    icon = Icon{};
     icon.entity = entity;
     icon.kind = kind;
     icon.distance = std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -153,6 +252,7 @@ void AddIcon(Snapshot& out, uint16_t entity, IconKind kind, const float (&pos)[3
 }
 
 void ReadIcons(uintptr_t client, Snapshot& out) {
+    const Ui ui = ReadUi(client, out);
     uint16_t self = kNoEntity;
     Read(client + kLocalEntity, self);
 
@@ -175,8 +275,8 @@ void ReadIcons(uintptr_t client, Snapshot& out) {
     if (!haveSelf && (!Read(client + kCameraPos, from) || !ValidPosition(from))) return;
 
     // NPCs: entities that have the NPC component AND that the game marks with an
-    // icon. An NPC can have several icons (one per quest): it is kept
-    // only once.
+    // icon above their head. An NPC can have several icons (one per quest): the game draws
+    // them on top of each other, so the last one is visible, with the strongest glow.
     uintptr_t list;
     uint32_t count;
     static Marker markers[kMaxMarkers];  // only one thread draws at a time
@@ -187,19 +287,37 @@ void ReadIcons(uintptr_t client, Snapshot& out) {
         got == count * sizeof(Marker)) {
         ForEachComponent(client, g_npcType, [&](uint16_t entity, uintptr_t) {
             const Marker* found = nullptr;
-            bool shop = false;
+            Image image = Image::Npc;
+            Glow glow = Glow::None;
+            bool special = false;
             for (uint32_t i = 0; i < count; ++i) {
-                if (markers[i].entity != entity) continue;
-                if (!found) found = &markers[i];
-                shop = shop || markers[i].type == kMarkerNpcShop;
+                Image drawn;
+                if (markers[i].entity != entity || !ImageOf(markers[i], ui, drawn)) continue;
+                found = &markers[i];
+                image = drawn;
+                bool s = false;
+                const Glow g = GlowOf(markers[i], ui, s);
+                if (g > glow) { glow = g; special = s; }
             }
-            if (found) AddIcon(out, entity, shop ? IconKind::Shop : IconKind::Npc, found->pos, from);
+            const int before = out.iconCount;
+            if (found) AddIcon(out, entity, IconKind::Npc, found->pos, from);
+            if (out.iconCount > before) {
+                Icon& icon = out.icons[before];
+                icon.image = image;
+                icon.glow = glow;
+                icon.specialQuest = special;
+            }
         });
     }
     // Without our own player, others cannot be told apart from us.
     if (haveSelf)
-        for (int i = 0; i < otherCount; ++i)
+        for (int i = 0; i < otherCount; ++i) {
+            const int before = out.iconCount;
             AddIcon(out, others[i].entity, IconKind::Player, others[i].pos, from);
+            if (out.iconCount == before) continue;
+            for (int j = 0; j < otherCount; ++j)  // the number does not depend on the order of the list
+                if (others[j].entity < others[i].entity) ++out.icons[before].playerNumber;
+        }
 }
 
 }  // namespace
