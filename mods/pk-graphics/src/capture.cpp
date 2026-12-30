@@ -16,7 +16,8 @@ const Step kSteps[] = {
     {L"10-depth", true, 1, 0, 4}, {L"11-normals", true, 2, 0, 4}, {L"12-occlusion", true, 3, 0, 4}, {L"13-bounce", true, 4, 0, 4},
     {L"14-sunlight", true, 5, 0, 4}, {L"15-fog", true, 6, 0, 4}, {L"16-blur", true, 7, 0, 4}, {L"17-sky-color", true, 8, 0, 4},
     {L"18-world-grid", true, 9, 0, 4}, {L"19-history", true, 10, 0, 4},
-    {L"20-god-rays", true, 11, 0, 4}, {L"21-exposure", true, 12, 0, 4}, {L"22-only-exposure", true, -1, 7, 4}};
+    {L"20-god-rays", true, 11, 0, 4}, {L"21-exposure", true, 12, 0, 4}, {L"22-only-exposure", true, -1, 7, 4},
+    {L"23-bloom", true, 13, 0, 4}, {L"24-only-bloom", true, -1, 8, 4}};
 constexpr int kCount = sizeof(kSteps) / sizeof(kSteps[0]);
 int g_step = -1, g_wait = 0;
 std::wstring g_dir, g_stamp;

@@ -1,4 +1,4 @@
-// PK Graphics shaders, version 4
+// PK Graphics shaders, version 5
 // Shared constants and helpers.
 #ifndef PKG_COMMON
 #define PKG_COMMON
@@ -29,6 +29,9 @@ cbuffer Settings : register(b0)
     float4 Expo2;      // seconds to adapt to light, to darkness, darkest and brightest part of the measure (0 to 1)
     float4 Expo3;      // center weight, mouse cursor visible, number of its appearances, seconds since the last one
     float4 Expo4;      // 1 = adapt at once, GPU time in ms, unused, unused
+    float4 Bloom;      // enabled, intensity, threshold (display value), softness of the threshold
+    float4 Bloom2;     // spread from one size to the next, 1 / sum of the sizes, color saturation, share of the game's own bloom kept
+    float4 BloomColor; // tint, linear
 };
 
 // Raw copies of the game's own constants, taken while it draws the terrain.

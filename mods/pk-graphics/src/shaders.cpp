@@ -14,12 +14,13 @@ const Entry kPasses[P_Count] = {
     {"denoise.hlsl","PSNear"},{"denoise.hlsl","PSWide"},{"apply.hlsl","PSMain"},{"sky.hlsl","PSMain"},
     {"state.hlsl","PSMain"},{"fog.hlsl","PSMain"},{"dof.hlsl","PSMain"},{"debug.hlsl","PSMain"},{"depth_resolve.hlsl","PSMain"},{"depth_copy.hlsl","PSMain"},
     {"denoise.hlsl","PSLight"},{"godrays.hlsl","PSMarch"},{"godrays.hlsl","PSBlurX"},{"godrays.hlsl","PSBlurY"},{"godrays_apply.hlsl","PSMain"},
+    {"bloom.hlsl","PSBright"},{"bloom.hlsl","PSDown"},{"bloom.hlsl","PSUp"},{"bloom.hlsl","PSApply"},{"bloom.hlsl","PSKeep"},
     {"exposure.hlsl","PSReduce"},{"exposure.hlsl","PSApply"},{"exposure.hlsl","PSDebug"}};
 const Entry kComputes[C_Count] = {{"exposure.hlsl","CSHistogram"},{"exposure.hlsl","CSAdapt"}};
 const char* const kFiles[] = {"common.hlsli","lighting.hlsli","fog.hlsli","dof.hlsli","fullscreen.hlsl","camera.hlsl",
     "prepare.hlsl","ssgi.hlsl","temporal.hlsl","denoise.hlsl","apply.hlsl","sky.hlsl","state.hlsl","fog.hlsl","dof.hlsl","debug.hlsl","depth_resolve.hlsl","depth_copy.hlsl",
-    "godrays.hlsli","godrays.hlsl","godrays_apply.hlsl","exposure.hlsl"};
-const char kVersionLine[] = "// PK Graphics shaders, version 4";
+    "godrays.hlsli","godrays.hlsl","godrays_apply.hlsl","bloom.hlsl","exposure.hlsl"};
+const char kVersionLine[] = "// PK Graphics shaders, version 5";
 
 struct Set { ID3D11VertexShader* vs = nullptr; ID3D11PixelShader* ps[P_Count] = {}; ID3D11ComputeShader* cs[C_Count] = {}; };
 struct Code { ID3DBlob* vs = nullptr; ID3DBlob* ps[P_Count] = {}; ID3DBlob* cs[C_Count] = {}; };

@@ -2,6 +2,7 @@
 // constant layout, ring buffer with offsets) and loads pk-graphics.dll in it.
 // Checks: DirectX state restored, interface untouched, resize, shader reload,
 // broken shader, effects off = original image. Writes test captures.
+#pragma warning(disable : 4996)   // getenv
 #include <windows.h>
 #include <d3d11_1.h>
 #include <d3d11sdklayers.h>
@@ -65,12 +66,15 @@ QO VSQuad(uint id:SV_VertexID) { QO o; float2 t=float2(id&1,id>>1); o.pos=float4
 Texture2D tSrc : register(t0); SamplerState sSrc : register(s0);
 float4 PSCopy(QO i) : SV_Target { return tSrc.Sample(sSrc,i.uv); }
 float4 PSFlat(QO i) : SV_Target { return q2; }
+float4 PSCut(QO i) : SV_Target { return float4(saturate(tSrc.Sample(sSrc,i.uv).rgb-q2.rgb)*q2.w,1); }
+Texture2D tGlow : register(t1); float4 PSGlow(QO i) : SV_Target { return float4(q2.rgb+saturate(tGlow.Sample(sSrc,i.uv).rgb),1); }
 float4 PSSky(QO i) : SV_Target { float2 n=float2(i.uv.x*2-1,1-i.uv.y*2); float3 d=normalize(q2.xyz+q3.xyz*n.x+q4.xyz*n.y); float t=saturate(d.y*1.6+.1);
   float3 c=lerp(float3(.78,.62,.68),float3(.45,.5,.72),t); c+=.08*sin(d.x*7+d.z*3)*sin(d.y*9); return float4(c,1); }
 )";
 
 ID3D11Device* dev; ID3D11DeviceContext* ctx; ID3D11DeviceContext1* c1; IDXGISwapChain* sc; HWND wnd; bool dropDepth = true, splitScene = true;
 UINT MS = 1; DXGI_FORMAT FMT = DXGI_FORMAT_R16G16B16A16_FLOAT;   // as in the game
+bool gameBloom = true; float gameTint = 0, lamp = 0; ID3D11Texture2D* glowT[5]; ID3D11RenderTargetView *glowR[5], *flatR; ID3D11ShaderResourceView* glowS[5]; ID3D11BlendState* bAdd;
 float flatV = -1;   // auto exposure test: a plain gray scene of this display value
 ID3D11ComputeShader* gameCs; ID3D11UnorderedAccessView* gameUav;
 ID3D11Texture2D *sceneT, *depthT, *shT, *flatT; ID3D11RenderTargetView *sceneR, *backR; ID3D11ShaderResourceView *sceneS, *shS; ID3D11DepthStencilView *depthV, *shV;
@@ -86,10 +90,10 @@ ID3DBlob* Comp(const char* e, const char* t) {
     if (!b) { printf("%s\n", er ? (char*)er->GetBufferPointer() : "?"); exit(2); } return b;
 }
 void Sized() {
-    Rel(sceneT); Rel(depthT); Rel(flatT); Rel(sceneR); Rel(sceneS); Rel(depthV); Rel(backR);
+    Rel(sceneT); Rel(depthT); Rel(flatT); Rel(sceneR); Rel(sceneS); Rel(flatR); Rel(depthV); Rel(backR);
     ID3D11Texture2D* bb; sc->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&bb); dev->CreateRenderTargetView(bb, nullptr, &backR); bb->Release();
     D3D11_TEXTURE2D_DESC d = {W, H, 1, 1, FMT, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 0, 0};
-    dev->CreateTexture2D(&d, nullptr, &flatT); dev->CreateShaderResourceView(flatT, nullptr, &sceneS); d.SampleDesc.Count = MS;
+    dev->CreateTexture2D(&d, nullptr, &flatT); dev->CreateShaderResourceView(flatT, nullptr, &sceneS); dev->CreateRenderTargetView(flatT, nullptr, &flatR); d.SampleDesc.Count = MS;
     if (MS > 1) dev->CreateTexture2D(&d, nullptr, &sceneT); else { sceneT = flatT; sceneT->AddRef(); }
     dev->CreateRenderTargetView(sceneT, nullptr, &sceneR);
     d.Format = DXGI_FORMAT_R24G8_TYPELESS; d.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE; dev->CreateTexture2D(&d, nullptr, &depthT);
@@ -216,6 +220,7 @@ void Frame(const Cam& cam, bool ui, bool uiOnly = false) {
     Pipe("VSQuad", "PSSky", bOff, dRead, false); Vs(0, q, sizeof q); Ps(0, q, sizeof q); ctx->Draw(4, 0);
     V4 water[5] = {{.3f, -1, .6f, -.8f}, {.95f}, {.2f, .4f, .8f, .35f}};
     Pipe("VSQuad", "PSFlat", bOn, dRead, false); Vs(0, water, sizeof water); Ps(0, water, sizeof water); CheckedDraw(4, "first transparent draw");
+    if (lamp > 0) { V4 a[5] = {{.45f, .3f, .5f, .4f}, {}, {lamp, lamp * .6f, lamp * .2f, 1}}; Pipe("VSQuad", "PSFlat", bOff, dNone, false); Vs(0, a, sizeof a); Ps(0, a, sizeof a); ctx->Draw(4, 0); }
     if (flatV >= 0) {   // plain scene, with a darker square whose value tells the exposure
         V4 a[5] = {{-1, -1, 1, 1}, {}, {flatV, flatV, flatV, 1}}, b[5] = {{-.1f, -.1f, .1f, .1f}, {}, {.2f, .2f, .2f, 1}};
         Pipe("VSQuad", "PSFlat", bOff, dNone, false); Vs(0, a, sizeof a); Ps(0, a, sizeof a); ctx->Draw(4, 0); Vs(0, b, sizeof b); Ps(0, b, sizeof b); ctx->Draw(4, 0);
@@ -223,6 +228,16 @@ void Frame(const Cam& cam, bool ui, bool uiOnly = false) {
     // The game drops its depth here: from now on it may hold anything.
     if (dropDepth) { c1->DiscardView(depthV); ctx->ClearDepthStencilView(depthV, D3D11_CLEAR_DEPTH, .97f, 0); }
     if (MS > 1) ctx->ResolveSubresource(flatT, 0, sceneT, 0, FMT);
+    {   // Bloom, drawn as the game does: cut, 5 sizes down, back up, then one draw that also carries the tint of the screen.
+        auto to = [&](ID3D11RenderTargetView* t, UINT w, UINT h) { ID3D11ShaderResourceView* no[2] = {}; ctx->PSSetShaderResources(0, 2, no); ctx->OMSetRenderTargets(0, nullptr, nullptr); ctx->OMSetRenderTargets(1, &t, nullptr); D3D11_VIEWPORT b = {0, 0, (float)w, (float)h, 0, 1}; ctx->RSSetViewports(1, &b); };
+        V4 g[5] = {{-1, -1, 1, 1}, {}, {.7f, .7f, .7f, .5f}}, tint[5] = {{-1, -1, 1, 1}, {}, {gameTint, gameTint, gameTint, 0}};
+        to(glowR[0], 1024, 1024); Pipe("VSQuad", "PSCut", bOff, dNone, false); Vs(0, g, sizeof g); Ps(0, g, sizeof g); ctx->PSSetShaderResources(0, 1, &sceneS); ctx->Draw(4, 0);
+        for (int i = 1; i < 5; ++i) { to(glowR[i], 1024 >> i, 1024 >> i); Pipe("VSQuad", "PSCopy", bOff, dNone, false); ctx->PSSetShaderResources(0, 1, &glowS[i - 1]); ctx->Draw(4, 0); }
+        for (int i = 4; i--;) { to(glowR[i], 1024 >> i, 1024 >> i); Pipe("VSQuad", "PSCopy", bAdd, dNone, false); ctx->PSSetShaderResources(0, 1, &glowS[i + 1]); ctx->Draw(4, 0); }
+        if (!gameBloom) { const float no[4] = {}; ctx->ClearRenderTargetView(glowR[0], no); }
+        to(flatR, W, H); Pipe("VSQuad", "PSGlow", bAdd, dNone, false); Vs(0, tint, sizeof tint); Ps(0, tint, sizeof tint); ctx->PSSetShaderResources(1, 1, &glowS[0]); CheckedDraw(4, "bloom of the game");
+        ctx->PSSetShaderResources(0, 3, none);
+    }
     ctx->OMSetRenderTargets(1, &backR, nullptr); V4 full[5] = {{-1, -1, 1, 1}};
     Pipe("VSQuad", "PSCopy", bOff, dNone, false); Vs(0, full, sizeof full); Ps(0, full, sizeof full); ctx->PSSetShaderResources(0, 1, &sceneS); CheckedDraw(4, "composition");
     if (ui) for (int k = 0; k < 6; ++k) { V4 h[5] = {{-.96f + k * .06f, .88f, -.92f + k * .06f, .95f}, {}, {1, .1f, .1f, 1}}; Pipe("VSQuad", "PSFlat", bOn, dNone, false); Vs(0, h, sizeof h); Ps(0, h, sizeof h); ctx->Draw(4, 0); }
@@ -261,7 +276,7 @@ double Ev(const Cam& c) {
 }
 double Hold(double seconds, const Cam& c, int pause = 4) { const double t = Now(); double e; do { e = Ev(c); Sleep(pause); } while (Now() - t < seconds); return e; }
 void ExposureTest(const Cam& a, const Cam& far_, const std::function<void(const char*)>& ini, bool time) {
-#define ONLY "[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n[AutoExposure]\r\n"
+#define ONLY "[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n[Bloom]\r\nEnabled=0\r\n[AutoExposure]\r\n"
     auto set = [&](const char* more) { ini((std::string(ONLY) + more).c_str()); Sleep(550); Run(3, a); };
     auto shot = [&](const Cam& c) { Pump(); Frame(c, true); auto p = Read(); sc->Present(0, 0); return p; };
     auto want = [](double v, double k = .6, double lo = -1, double hi = 1.5) { return std::min(std::max(k * (-2 - 2.2 * std::log2(v)), lo), hi); };
@@ -311,6 +326,30 @@ void ExposureTest(const Cam& a, const Cam& far_, const std::function<void(const 
     ini("");
 }
 
+// ---- Bloom ----
+void BloomTest(const Cam& a, const std::function<void(const char*)>& ini) {
+#define NOTHING "[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n[AutoExposure]\r\nEnabled=0\r\n[Bloom]\r\n"
+    auto shot = [&] { Run(3, a); Pump(); Frame(a, true); auto p = Read(); sc->Present(0, 0); return p; };
+    auto set = [&](const char* more) { ini((std::string(NOTHING) + more).c_str()); Sleep(550); Run(3, a); };
+    // Mean brightness of a square, in shares of the screen.
+    auto at = [&](const std::vector<BYTE>& p, double u, double v) { double s = 0; int n = 0; for (int y = -10; y < 10; ++y) for (int x = -10; x < 10; ++x) for (int k = 0; k < 3; ++k) { s += p[(((int)(v * H) + y) * W + (int)(u * W) + x) * 4 + k]; ++n; } return s / n; };
+    const double lx = .7375, ly = .325; lamp = 3; gameTint = .1f;   // the tint must survive: the game fades its screen with it
+    set("Enabled=0\r\n"); auto game = shot(); gameBloom = false; auto none = shot(); gameBloom = true;
+    CHECK(Diff(game, none) > .3, "the test draws no bloom (%.3f)", Diff(game, none));
+    set("Intensity=0\r\n"); CHECK(Diff(none, shot()) == 0, "the bloom of the game is not removed cleanly (%.4f)", Diff(none, shot()));
+    CHECK(Log().find("Bloom of the game found") != std::string::npos, "bloom of the game not reported");
+    set("Intensity=0\r\nGameBloom=1\r\n"); CHECK(Diff(game, shot()) == 0, "the bloom of the game is not kept whole (%.4f)", Diff(game, shot()));
+    set("Intensity=0\r\nGameBloom=0.5\r\n"); { auto half = shot(); const double all = Diff(game, none), part = Diff(half, none); printf("  half of the bloom of the game: %.2f of %.2f\n", part, all); CHECK(part > all * .35 && part < all * .65, "half: %.3f of %.3f", part, all); }
+    set(""); auto ours = shot(); printf("  near the lamp: none %.1f, game %.1f, ours %.1f. further: %.1f, %.1f, %.1f\n", at(none, lx + .05, ly), at(game, lx + .05, ly), at(ours, lx + .05, ly), at(none, lx + .15, ly), at(game, lx + .15, ly), at(ours, lx + .15, ly));
+    CHECK(at(ours, lx + .05, ly) > at(none, lx + .05, ly) + 3, "no glow around the lamp");
+    double ui = 0; for (UINT y = 40; y < 55; ++y) for (UINT x = 45; x < 65; ++x) for (int k = 0; k < 3; ++k) ui += std::abs(ours[(y * W + x) * 4 + k] - none[(y * W + x) * 4 + k]); CHECK(ui == 0, "bloom on the interface (%.0f)", ui);
+    set("Threshold=4\r\nSoftness=0\r\n"); CHECK(Diff(none, shot()) < .01, "glow below the threshold (%.3f)", Diff(none, shot()));
+    set("Size=0\r\n"); auto tight = shot(); set("Size=1\r\n"); auto wide = shot(); printf("  size 0 and 1: at 0.02 %.1f %.1f, at 0.12 %.1f %.1f\n", at(tight, lx + .02, ly), at(wide, lx + .02, ly), at(tight, lx + .12, ly), at(wide, lx + .12, ly)); CHECK(at(wide, lx + .12, ly) > at(tight, lx + .12, ly), "the size changes nothing");
+    set(""); fakeFront = true; fakeKey = 0x74; Run(2, a); fakeKey = 0; CHECK(Diff(game, shot()) == 0, "F5: not the image of the game (%.4f)", Diff(game, shot()));
+    fakeKey = 0x74; Run(2, a); fakeKey = 0; CHECK(Diff(ours, shot()) < .01, "F5 twice: another image"); fakeFront = false;
+    ini(""); lamp = 0; gameTint = 0;
+}
+
 int wmain(int argc, wchar_t** argv) {
     wchar_t exe[MAX_PATH]; GetModuleFileNameW(nullptr, exe, MAX_PATH); dir = exe; dir.resize(dir.find_last_of(L'\\'));
     const bool captures = argc > 1 && !wcscmp(argv[1], L"captures");
@@ -327,7 +366,7 @@ int wmain(int argc, wchar_t** argv) {
     auto init = (bool (*)())GetProcAddress(dll, "PK_ModInit"); auto stop = (void (*)())GetProcAddress(dll, "PK_ModShutdown"); CHECK(init && init(), "PK_ModInit");
     if (upgrade) {
         const std::wstring f = dir + L"\\mods\\config\\pk-graphics.ini"; auto num = [&](const wchar_t* s, const wchar_t* k) { wchar_t b[32]; GetPrivateProfileStringW(s, k, L"-99", b, 32, f.c_str()); return _wtof(b); };
-        CHECK(num(L"Fog", L"Start") == 61 && num(L"Debug", L"NameShaders") == 1 && num(L"AutoExposure", L"Strength") == .6 && num(L"AutoExposure", L"CenterWeight") == .5, "settings of an older version not completed");
+        CHECK(num(L"Fog", L"Start") == 61 && num(L"Debug", L"NameShaders") == 1 && num(L"AutoExposure", L"Strength") == .6 && num(L"AutoExposure", L"CenterWeight") == .5 && num(L"Bloom", L"Threshold") == .9, "settings of an older version not completed");
     }
 
     // Other mods of this repository, loaded after this one as in the game.
@@ -349,10 +388,12 @@ int wmain(int argc, wchar_t** argv) {
     ctx->QueryInterface(__uuidof(ID3D11DeviceContext1), (void**)&c1);
     for (auto* e : {"VSWorld", "VSShadow", "VSQuad"}) { ID3DBlob* b = Comp(e, "vs_4_0"); dev->CreateVertexShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, (ID3D11VertexShader**)&sh[e]);
         if (!strcmp(e, "VSWorld")) { D3D11_INPUT_ELEMENT_DESC d[3] = {{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0}, {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12}, {"COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 24}}; dev->CreateInputLayout(d, 3, b->GetBufferPointer(), b->GetBufferSize(), &il); } b->Release(); }
-    for (auto* e : {"PSWorld", "PSCopy", "PSFlat", "PSSky"}) { ID3DBlob* b = Comp(e, "ps_4_0"); dev->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, (ID3D11PixelShader**)&sh[e]); b->Release(); }
+    for (auto* e : {"PSWorld", "PSCopy", "PSFlat", "PSSky", "PSCut", "PSGlow"}) { ID3DBlob* b = Comp(e, "ps_4_0"); dev->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, (ID3D11PixelShader**)&sh[e]); b->Release(); }
     World(); vcount = (UINT)mesh.size(); D3D11_BUFFER_DESC bd = {vcount * (UINT)sizeof(Vtx), D3D11_USAGE_IMMUTABLE, D3D11_BIND_VERTEX_BUFFER}; D3D11_SUBRESOURCE_DATA in = {mesh.data()}; dev->CreateBuffer(&bd, &in, &vb);
     bd = {1u << 20, D3D11_USAGE_DYNAMIC, D3D11_BIND_CONSTANT_BUFFER, D3D11_CPU_ACCESS_WRITE}; hr = dev->CreateBuffer(&bd, nullptr, &ring); CHECK(SUCCEEDED(hr), "ring 0x%lx", hr);
     D3D11_BLEND_DESC b = {}; b.RenderTarget[0].RenderTargetWriteMask = 15; dev->CreateBlendState(&b, &bOff); b.RenderTarget[0] = {TRUE, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO, D3D11_BLEND_OP_ADD, 15}; dev->CreateBlendState(&b, &bOn);
+    b.RenderTarget[0] = {TRUE, D3D11_BLEND_ONE, D3D11_BLEND_ONE, D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ONE, D3D11_BLEND_OP_ADD, 7}; dev->CreateBlendState(&b, &bAdd);
+    for (UINT i = 0; i < 5; ++i) { D3D11_TEXTURE2D_DESC g = {1024u >> i, 1024u >> i, 1, 1, FMT, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE}; dev->CreateTexture2D(&g, nullptr, &glowT[i]); dev->CreateRenderTargetView(glowT[i], nullptr, &glowR[i]); dev->CreateShaderResourceView(glowT[i], nullptr, &glowS[i]); }
     D3D11_DEPTH_STENCIL_DESC dd = {TRUE, D3D11_DEPTH_WRITE_MASK_ALL, D3D11_COMPARISON_LESS_EQUAL}; dev->CreateDepthStencilState(&dd, &dOn); dd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO; dev->CreateDepthStencilState(&dd, &dRead); dd.DepthEnable = FALSE; dev->CreateDepthStencilState(&dd, &dNone);
     D3D11_RASTERIZER_DESC rd = {D3D11_FILL_SOLID, D3D11_CULL_NONE}; rd.DepthClipEnable = FALSE; dev->CreateRasterizerState(&rd, &rs);
     D3D11_SAMPLER_DESC sm = {D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_CLAMP}; sm.MaxLOD = 99; sm.ComparisonFunc = D3D11_COMPARISON_NEVER; dev->CreateSamplerState(&sm, &sLin); sm.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT; sm.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL; dev->CreateSamplerState(&sm, &sCmp);
@@ -369,8 +410,9 @@ int wmain(int argc, wchar_t** argv) {
     WaitFor("Shaders compiled", meadow); WaitFor("Camera found", meadow); WaitFor("Sunlight found", meadow);
     if (captures) {
         const std::pair<const char*, Cam> views[] = {{"meadow", meadow}, {"corner", corner}, {"cave", cave}, {"sun", sun}};
+        lamp = 3;
         for (auto& v : views) {
-            ini(("[Debug]\r\nCaptureFolder=captures-" + std::string(v.first) + "\r\n").c_str()); Run(1, v.second); Sleep(600); Run(120, v.second);
+            ini((std::string(getenv("PKG_INI") ? getenv("PKG_INI") : "") + "\r\n[Debug]\r\nCaptureFolder=captures-" + std::string(v.first) + "\r\n").c_str()); Run(1, v.second); Sleep(600); Run(120, v.second);
             for (int i = 0; i < 40; ++i) { Run(1, v.second); Sleep(8); }   // real time, for the slow values
             Write(L"\\mods\\config\\pk-graphics.cmd", "capture"); Sleep(520); const size_t before = Log().size();
             for (int i = 0; i < 400 && Log().find("finished", before) == std::string::npos; ++i) { Run(1, v.second); Sleep(4); }
@@ -387,6 +429,8 @@ int wmain(int argc, wchar_t** argv) {
             for (int n : {1, 4, 10, 30}) { static int at = 0; if (n == 1) at = 0; std::vector<BYTE> b; while (at < n) { b = shot(v.second); ++at; } printf("  %2d images after a turn: difference %.4f, visible %.4f%%\n", n, Diff(b, still), worst(b, still)); }
         }
         const DWORD t = GetTickCount(); int n = 0; while (GetTickCount() - t < 4000) { Run(1, meadow, .002f); ++n; } printf("%.0f images per second\n", n / 4.0);
+    } else if (argc > 1 && !wcscmp(argv[1], L"bloom")) {
+        BloomTest(sun, ini);
     } else if (argc > 1 && !wcsncmp(argv[1], L"exposure", 8)) {
         ExposureTest(meadow, cave, ini, !wcscmp(argv[1], L"exposure-time"));
     } else {
@@ -398,7 +442,7 @@ int wmain(int argc, wchar_t** argv) {
         ini("Enabled=0\r\n"); Sleep(600); Run(20, meadow); Frame(meadow, true); auto off = Read(); sc->Present(0, 0);
         CHECK(Diff(on, off) > 1, "effects change nothing (%.3f)", Diff(on, off)); printf("difference on/off: %.2f\n", Diff(on, off));
         double ui = 0; for (UINT y = 40; y < 55; ++y) for (UINT x = 45; x < 65; ++x) for (int k = 0; k < 3; ++k) ui += std::abs(on[(y * W + x) * 4 + k] - off[(y * W + x) * 4 + k]); CHECK(ui == 0, "interface pixels changed (%.0f)", ui);
-        g_fail += 0; auto off2 = off; ini("[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n[AutoExposure]\r\nEnabled=0\r\n"); Sleep(600); Run(20, meadow); Frame(meadow, true); off2 = Read(); sc->Present(0, 0);
+        g_fail += 0; auto off2 = off; ini("[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n[Bloom]\r\nEnabled=0\r\n[AutoExposure]\r\nEnabled=0\r\n"); Sleep(600); Run(20, meadow); Frame(meadow, true); off2 = Read(); sc->Present(0, 0);
         CHECK(Diff(off, off2) == 0, "all effects at 0 still change the image (%.4f)", Diff(off, off2));
         ini(""); Sleep(600); Run(10, meadow);
         for (auto s : {std::pair<UINT, UINT>{1280, 720}, {1601, 901}, {1920, 1080}}) {   // odd size on purpose

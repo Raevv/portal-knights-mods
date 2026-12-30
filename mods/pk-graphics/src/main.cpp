@@ -25,7 +25,7 @@
 #include "renderer.h"
 #include "shaders.h"
 
-#define PKG_VERSION "0.5.0"
+#define PKG_VERSION "0.6.0"
 
 namespace {
 template <class T> void Rel(T*& p) { if (p) { p->Release(); p = nullptr; } }
@@ -52,7 +52,7 @@ std::atomic<int>  g_inFlight{0};
 thread_local bool t_inPresent = false, t_ours = false;
 
 Config g_cfg; std::wstring g_gameDir;
-bool g_userOn = true, g_keyWasDown = false, g_expoOn = true, g_expoKeyWasDown = false;
+bool g_userOn = true, g_keyWasDown = false, g_expoOn = true, g_expoKeyWasDown = false, g_bloomOn = true, g_bloomKeyWasDown = false;
 DWORD g_lastPoll = 0, g_lastStats = 0, g_thread = 0;
 
 ID3D11Device* g_dev = nullptr; ID3D11DeviceContext* g_ctx = nullptr;   // the game's, held while in use
@@ -62,7 +62,8 @@ void* g_hookedVt = nullptr;
 // ---- What we know about the current frame ----
 struct Frame {
     ID3D11Texture2D* color = nullptr; ID3D11RenderTargetView* colorView = nullptr; ID3D11Texture2D* depth = nullptr;
-    bool inScene = false, onBack = false, freshCb = false, lightDone = false, composed = false;
+    bool inScene = false, onBack = false, freshCb = false, lightDone = false, composed = false, bloomDone = false;
+    void* smallImage = nullptr;   // last image of another size drawn after the scene, identity only
     int draws = 0, sceneDraws = 0;
     void Clear() { Rel(color); Rel(colorView); Rel(depth); *this = Frame{}; }
 } g_f;
@@ -172,10 +173,37 @@ void OnSetTargets(UINT n, ID3D11RenderTargetView* const* views, ID3D11DepthStenc
         g_f.depth = (Rel(g_f.depth), dt); dt->AddRef();
         g_f.inScene = true;
     }
+    if (ct && !dt && (cd.Width != g_backW || cd.Height != g_backH)) g_f.smallImage = ct;
     g_f.freshCb = false;
     if (g_trace) fprintf(g_trace, "      --- targets [%s] depth [%s]%s%s\n", Describe(rt).c_str(), Describe(dsv).c_str(),
                          g_f.inScene ? " SCENE" : "", g_f.onBack ? " SCREEN" : "");
     Rel(ct); Rel(dt);
+}
+
+// The game makes its bloom in a chain of small images, then adds the largest to the whole scene in one draw.
+// Anything that does not look exactly like that draw is left alone.
+void FindGameBloom() {
+    ID3D11RenderTargetView* rt = nullptr; ID3D11DepthStencilView* ds = nullptr; ID3D11ShaderResourceView* sv = nullptr;
+    g_ctx->PSGetShaderResources(1, 1, &sv);
+    ID3D11Resource* r = nullptr; ID3D11Texture2D *bloom = nullptr, *to = nullptr;
+    if (sv) { sv->GetResource(&r); if (r) r->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&bloom); Rel(r); }
+    if (bloom && bloom == g_f.smallImage) {
+        g_ctx->OMGetRenderTargets(1, &rt, &ds);
+        if (rt && !ds) { rt->GetResource(&r); if (r) r->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&to); Rel(r); }
+        ID3D11BlendState* bs = nullptr; FLOAT f[4]; UINT m; g_ctx->OMGetBlendState(&bs, f, &m);
+        if (to && bs) {
+            D3D11_TEXTURE2D_DESC d, b; to->GetDesc(&d); bloom->GetDesc(&b);
+            D3D11_BLEND_DESC bd; bs->GetDesc(&bd); const auto& x = bd.RenderTarget[0];
+            if (d.Width == g_backW && d.Height == g_backH && d.SampleDesc.Count == 1 && b.SampleDesc.Count == 1 && (b.BindFlags & D3D11_BIND_RENDER_TARGET) &&
+                x.BlendEnable && x.SrcBlend == D3D11_BLEND_ONE && x.DestBlend == D3D11_BLEND_ONE && x.BlendOp == D3D11_BLEND_OP_ADD) {
+                g_f.bloomDone = true;
+                TraceNote("the game adds its bloom");
+                if (EffectsOn()) renderer::LowerGameBloom(bloom);
+            }
+        }
+        Rel(bs); Rel(to); Rel(rt); Rel(ds);
+    }
+    Rel(bloom); Rel(sv);
 }
 
 void OnDraw() {
@@ -220,7 +248,7 @@ void OnDraw() {
             }
             Rel(r); sv->Release();
         }
-    }
+    } else if (g_f.smallImage && !g_f.onBack && !g_f.bloomDone && !g_f.composed && renderer::TerrainCaptured()) FindGameBloom();
 }
 
 struct Count { Count() { ++g_inFlight; } ~Count() { --g_inFlight; } };
@@ -312,6 +340,7 @@ void Poll() {
     };
     if (pressed(g_cfg.toggleKey, g_keyWasDown)) { g_userOn = !g_userOn; LOG_INFO("Effects %s.", g_userOn ? "on" : "off"); }
     if (pressed(g_cfg.expoKey, g_expoKeyWasDown)) { g_expoOn = !g_expoOn; renderer::SetExposureOn(g_expoOn); LOG_INFO("Auto exposure %s.", g_expoOn ? "on" : "off"); }
+    if (pressed(g_cfg.bloomKey, g_bloomKeyWasDown)) { g_bloomOn = !g_bloomOn; renderer::SetBloomOn(g_bloomOn); LOG_INFO("Bloom: %s.", g_bloomOn ? "PK Graphics" : "the game's"); }
     if (now - g_lastPoll > 500) {
         g_lastPoll = now;
         if (config::Poll(g_cfg)) { renderer::SetConfig(g_cfg); LOG_INFO("Settings loaded, preset %s.", g_cfg.preset.c_str()); }
@@ -413,7 +442,7 @@ bool FindTargets(void** out /* present, resize, present1, makeVs, makePs */) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name = "PK Graphics"; info->version = PKG_VERSION; info->author = "Raevv";
-    info->description = "Ambient occlusion, bounced light, colored shadows, distance fog, depth of field and auto exposure.";
+    info->description = "Ambient occlusion, bounced light, colored shadows, distance fog, depth of field, bloom and auto exposure.";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {

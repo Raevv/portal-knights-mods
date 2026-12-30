@@ -35,6 +35,27 @@ bool g_first = true;
 "CenterWeight=0.5\r\n" \
 "\r\n"
 
+#define BLOOM \
+"[Bloom]\r\n" \
+"; Light spreading around what is really bright. Takes the place of the game's own bloom\r\n" \
+"Enabled=1\r\n" \
+"; Key that switches between this bloom and the game's. 0 = no key\r\n" \
+"ToggleKey=F5\r\n" \
+"Intensity=1.0\r\n" \
+"; Brightness where the glow begins: 1 = white. Lower = more things glow\r\n" \
+"Threshold=0.9\r\n" \
+"; 0 = sharp limit, 1 = the glow comes little by little\r\n" \
+"Softness=0.3\r\n" \
+"; 0 = tight glow, 1 = very wide\r\n" \
+"Size=0.6\r\n" \
+"; 0 = white glow, 1 = color of the light\r\n" \
+"Saturation=1.0\r\n" \
+"; Tint of the glow (255,255,255 = none)\r\n" \
+"Color=255,255,255\r\n" \
+"; Share of the game's own bloom kept as well (0 to 1)\r\n" \
+"GameBloom=0\r\n" \
+"\r\n"
+
 const char* kDefault =
 "; PK Graphics settings. Saved changes apply while the game is running.\r\n"
 "; Delete this file to get the default values back.\r\n"
@@ -128,6 +149,7 @@ const char* kDefault =
 "PauseOnAction=0\r\n"
 "PauseSeconds=4\r\n"
 "\r\n"
+BLOOM
 AUTO_EXPOSURE
 "[Quality]\r\n"
 "; Only used with Preset=Custom\r\n"
@@ -139,7 +161,7 @@ AUTO_EXPOSURE
 "GodRaySteps=20\r\n"
 "\r\n"
 "[Debug]\r\n"
-"; 0 off, 1 depth, 2 normals, 3 occlusion, 4 bounced light, 5 sunlight, 6 fog, 7 blur, 8 sky color, 9 world grid, 10 history, 11 god rays, 12 auto exposure\r\n"
+"; 0 off, 1 depth, 2 normals, 3 occlusion, 4 bounced light, 5 sunlight, 6 fog, 7 blur, 8 sky color, 9 world grid, 10 history, 11 god rays, 12 auto exposure, 13 bloom\r\n"
 "View=0\r\n"
 "LogTimings=1\r\n"
 "; Folder for test captures (empty = mods\\logs\\pk-graphics-captures)\r\n"
@@ -230,6 +252,18 @@ void Load(Config& c) {
     c.dofPause        = On(s, L"PauseOnAction", false);
     c.dofPauseSeconds = Num(s, L"PauseSeconds", d.dofPauseSeconds, 0.5f, 60);
 
+    s = L"Bloom";
+    c.bloomOn  = On(s, L"Enabled", true);
+    c.bloomKey = Key(Text(s, L"ToggleKey"), d.bloomKey);
+    c.bloomIntensity  = Num(s, L"Intensity", d.bloomIntensity, 0, 5);
+    c.bloomThreshold  = Num(s, L"Threshold", d.bloomThreshold, 0, 4);
+    c.bloomSoftness   = Num(s, L"Softness", d.bloomSoftness, 0, 1);
+    c.bloomSize       = Num(s, L"Size", d.bloomSize, 0, 1);
+    c.bloomSaturation = Num(s, L"Saturation", d.bloomSaturation, 0, 2);
+    c.bloomGame       = Num(s, L"GameBloom", d.bloomGame, 0, 1);
+    for (int i = 0; i < 3; ++i) c.bloomColor[i] = d.bloomColor[i];
+    Color(s, c.bloomColor);
+
     s = L"AutoExposure";
     c.expoOn  = On(s, L"Enabled", true);
     c.expoKey = Key(Text(s, L"ToggleKey"), d.expoKey);
@@ -258,7 +292,7 @@ void Load(Config& c) {
     } else                   { c.preset = "Medium"; c.slices = 2; c.steps = 6; c.denoise = 3; c.history = 16; c.dofTaps = 16; c.raysSteps = 20; }
 
     s = L"Debug";
-    c.debugView  = (int)Num(s, L"View", 0, 0, 12);
+    c.debugView  = (int)Num(s, L"View", 0, 0, 13);
     c.logTimings = On(s, L"LogTimings", true);
     c.skyDepth   = Num(s, L"SkyDepth", d.skyDepth, 0.9f, 1.0f);
     c.captureDir = Text(s, L"CaptureFolder");
@@ -277,15 +311,17 @@ void Init(const std::wstring& gameDir) {
         CloseHandle(f);
         LOG_INFO("Default settings written to mods\\config\\pk-graphics.ini");
     } else {
-        // Files from before 0.5.0: show the new settings, touch nothing else.
-        wchar_t b[8];
-        if (!GetPrivateProfileSectionW(L"AutoExposure", b, 8, g_ini.c_str())) {
+        // Files made by an older version: show the new settings, touch nothing else.
+        const struct { const wchar_t* name; const char* text; } sections[] = {{L"Bloom", BLOOM}, {L"AutoExposure", AUTO_EXPOSURE}};
+        for (auto& x : sections) {
+            wchar_t b[8];
+            if (GetPrivateProfileSectionW(x.name, b, 8, g_ini.c_str())) continue;
             f = CreateFileW(g_ini.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
             if (f != INVALID_HANDLE_VALUE) {
-                const std::string t = std::string("\r\n\r\n") + AUTO_EXPOSURE;
+                const std::string t = std::string("\r\n\r\n") + x.text;
                 DWORD n; WriteFile(f, t.data(), (DWORD)t.size(), &n, nullptr);
                 CloseHandle(f);
-                LOG_INFO("Auto exposure settings added to mods\\config\\pk-graphics.ini");
+                LOG_INFO("New settings added to mods\\config\\pk-graphics.ini: [%ls].", x.name);
             }
         }
     }

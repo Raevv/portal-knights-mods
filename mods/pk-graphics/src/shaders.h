@@ -7,6 +7,7 @@
 enum Pass { P_Camera, P_Prepare, P_Ssgi, P_Temporal, P_DenoiseNear, P_DenoiseWide, P_Apply,
             P_Sky, P_State, P_Fog, P_Dof, P_Debug, P_DepthResolve, P_DepthCopy,
             P_DenoiseLight, P_Rays, P_RaysBlurX, P_RaysBlurY, P_RaysApply,
+            P_BloomBright, P_BloomDown, P_BloomUp, P_BloomApply, P_BloomKeep,
             P_ExpoReduce, P_ExpoApply, P_ExpoDebug, P_Count };
 constexpr int kFirstOptional = P_ExpoReduce;   // from here on, a refused shader only turns auto exposure off
 enum Compute { C_Histogram, C_Adapt, C_Count };

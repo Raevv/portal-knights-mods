@@ -82,6 +82,19 @@ constexpr PKSetting kSettings[] = {
     pk::Slider("Pause (seconds)", "DepthOfField", "PauseSeconds", "4", 0.5f, 30, 0.5f, ON "&DepthOfField.PauseOnAction=1"),
 #undef ON
 
+#define ON "Bloom.Enabled=1"
+    pk::Header("Bloom"),
+    pk::Toggle("Enabled", "Bloom", "Enabled", "1"),
+    pk::Key("Key: this bloom / the game's", "Bloom", "ToggleKey", "F5", ON),
+    pk::Slider("Strength", "Bloom", "Intensity", "1.0", 0, 5, 0.05f, ON),
+    pk::Slider("Threshold (lower = more glow)", "Bloom", "Threshold", "0.9", 0, 2, 0.01f, ON),
+    pk::Slider("Soft threshold", "Bloom", "Softness", "0.3", 0, 1, 0.01f, ON),
+    pk::Slider("Size", "Bloom", "Size", "0.6", 0, 1, 0.01f, ON),
+    pk::Slider("Saturation", "Bloom", "Saturation", "1.0", 0, 2, 0.05f, ON),
+    pk::Color("Bloom", "Bloom", "Color", "255,255,255", ON),
+    pk::Slider("Game's own bloom kept", "Bloom", "GameBloom", "0", 0, 1, 0.01f, ON),
+#undef ON
+
 #define ON "AutoExposure.Enabled=1"
     pk::Header("Auto exposure"),
     pk::Toggle("Enabled", "AutoExposure", "Enabled", "1"),

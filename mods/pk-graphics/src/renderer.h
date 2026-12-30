@@ -24,6 +24,10 @@ bool TerrainCaptured();
 void AfterOpaque(const SceneInput& in);      // occlusion, bounced light, shadows
 // The game is about to drop its depth (DiscardView): last moment to copy it.
 void KeepDepth(ID3D11Texture2D* color, ID3D11Texture2D* depth);
+// The game is about to add its bloom, held in this image, to the scene: lowers or empties it.
+// Emptying the image keeps the draw itself, which also carries the game's screen tint.
+void LowerGameBloom(ID3D11Texture2D* bloom);
+void SetBloomOn(bool on);                    // false: the game's bloom, untouched
 void BeforeComposite(ID3D11Texture2D* color, ID3D11Texture2D* depth);   // fog, blur, debug views
 void EndFrame();
 
