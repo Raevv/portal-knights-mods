@@ -20,7 +20,7 @@ The mod only changes your own screen. Other players do not need it, and it does 
 
 ## Use
 
-- `F9` turns everything on and off. `F11` does it for auto exposure only. `F5` switches between this bloom and the game's.
+- `F9` turns everything on and off. `F11` does it for auto exposure only. `F4` switches between this bloom and the game's.
 - Settings: `mods\config\pk-graphics.ini`. Changes apply while the game is running.
 - Presets: `Low`, `Medium` (default), `High`, or `Custom`. Auto exposure is the same in all of them.
 - To remove the mod, close the game and delete `mods\plugins\pk-graphics.dll`.

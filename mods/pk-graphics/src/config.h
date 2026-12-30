@@ -17,8 +17,8 @@ struct Config {
     bool  dofOn = true;  float dofBlur = 2.5f, dofRange = 0.6f, dofTransition = 2.0f, dofMinFocus = 12.0f, dofSpeed = 3.0f;
     bool  dofPause = false; float dofPauseSeconds = 4.0f;
 
-    bool  bloomOn = true; int bloomKey = 0x74;   // F5
-    float bloomIntensity = 1.0f, bloomThreshold = 0.9f, bloomSoftness = 0.3f, bloomSize = 0.6f, bloomSaturation = 1.0f, bloomGame = 0.0f;
+    bool  bloomOn = true; int bloomKey = 0x73;   // F4
+    float bloomIntensity = 0.9f, bloomThreshold = 0.54f, bloomSoftness = 0.33f, bloomSize = 0.15f, bloomSaturation = 1.0f, bloomGame = 0.0f;
     float bloomColor[3] = {1, 1, 1};
 
     bool  expoOn = true; int expoKey = 0x7A;   // F11

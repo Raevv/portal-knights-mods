@@ -2,10 +2,10 @@
 
 One section per release. Each mod has its own version.
 
-## Unreleased
+## v1.8.0
 
 - **PK Graphics 0.6.0**: new bloom, in place of the game's own. Light spreads around what is really bright, in its own color, and
-  god rays glow too. `F5` switches between this bloom and the game's. Its settings are in the Mods tab: strength, threshold,
+  god rays glow too. `F4` switches between this bloom and the game's. Its settings are in the Mods tab: strength, threshold,
   size, color, and how much of the game's bloom to keep. Your other settings are kept.
 
 ## v1.7.0

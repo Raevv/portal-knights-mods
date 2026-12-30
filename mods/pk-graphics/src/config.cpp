@@ -40,14 +40,14 @@ bool g_first = true;
 "; Light spreading around what is really bright. Takes the place of the game's own bloom\r\n" \
 "Enabled=1\r\n" \
 "; Key that switches between this bloom and the game's. 0 = no key\r\n" \
-"ToggleKey=F5\r\n" \
-"Intensity=1.0\r\n" \
+"ToggleKey=F4\r\n" \
+"Intensity=0.9\r\n" \
 "; Brightness where the glow begins: 1 = white. Lower = more things glow\r\n" \
-"Threshold=0.9\r\n" \
+"Threshold=0.54\r\n" \
 "; 0 = sharp limit, 1 = the glow comes little by little\r\n" \
-"Softness=0.3\r\n" \
+"Softness=0.33\r\n" \
 "; 0 = tight glow, 1 = very wide\r\n" \
-"Size=0.6\r\n" \
+"Size=0.15\r\n" \
 "; 0 = white glow, 1 = color of the light\r\n" \
 "Saturation=1.0\r\n" \
 "; Tint of the glow (255,255,255 = none)\r\n" \

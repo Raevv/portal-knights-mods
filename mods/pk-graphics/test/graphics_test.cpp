@@ -345,8 +345,8 @@ void BloomTest(const Cam& a, const std::function<void(const char*)>& ini) {
     double ui = 0; for (UINT y = 40; y < 55; ++y) for (UINT x = 45; x < 65; ++x) for (int k = 0; k < 3; ++k) ui += std::abs(ours[(y * W + x) * 4 + k] - none[(y * W + x) * 4 + k]); CHECK(ui == 0, "bloom on the interface (%.0f)", ui);
     set("Threshold=4\r\nSoftness=0\r\n"); CHECK(Diff(none, shot()) < .01, "glow below the threshold (%.3f)", Diff(none, shot()));
     set("Size=0\r\n"); auto tight = shot(); set("Size=1\r\n"); auto wide = shot(); printf("  size 0 and 1: at 0.02 %.1f %.1f, at 0.12 %.1f %.1f\n", at(tight, lx + .02, ly), at(wide, lx + .02, ly), at(tight, lx + .12, ly), at(wide, lx + .12, ly)); CHECK(at(wide, lx + .12, ly) > at(tight, lx + .12, ly), "the size changes nothing");
-    set(""); fakeFront = true; fakeKey = 0x74; Run(2, a); fakeKey = 0; CHECK(Diff(game, shot()) == 0, "F5: not the image of the game (%.4f)", Diff(game, shot()));
-    fakeKey = 0x74; Run(2, a); fakeKey = 0; CHECK(Diff(ours, shot()) < .01, "F5 twice: another image"); fakeFront = false;
+    set(""); fakeFront = true; fakeKey = 0x73; Run(2, a); fakeKey = 0; CHECK(Diff(game, shot()) == 0, "F4: not the image of the game (%.4f)", Diff(game, shot()));
+    fakeKey = 0x73; Run(2, a); fakeKey = 0; CHECK(Diff(ours, shot()) < .01, "F4 twice: another image"); fakeFront = false;
     ini(""); lamp = 0; gameTint = 0;
 }
 
@@ -366,7 +366,7 @@ int wmain(int argc, wchar_t** argv) {
     auto init = (bool (*)())GetProcAddress(dll, "PK_ModInit"); auto stop = (void (*)())GetProcAddress(dll, "PK_ModShutdown"); CHECK(init && init(), "PK_ModInit");
     if (upgrade) {
         const std::wstring f = dir + L"\\mods\\config\\pk-graphics.ini"; auto num = [&](const wchar_t* s, const wchar_t* k) { wchar_t b[32]; GetPrivateProfileStringW(s, k, L"-99", b, 32, f.c_str()); return _wtof(b); };
-        CHECK(num(L"Fog", L"Start") == 61 && num(L"Debug", L"NameShaders") == 1 && num(L"AutoExposure", L"Strength") == .6 && num(L"AutoExposure", L"CenterWeight") == .5 && num(L"Bloom", L"Threshold") == .9, "settings of an older version not completed");
+        CHECK(num(L"Fog", L"Start") == 61 && num(L"Debug", L"NameShaders") == 1 && num(L"AutoExposure", L"Strength") == .6 && num(L"AutoExposure", L"CenterWeight") == .5 && num(L"Bloom", L"Threshold") == .54, "settings of an older version not completed");
     }
 
     // Other mods of this repository, loaded after this one as in the game.
