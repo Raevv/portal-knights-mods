@@ -2,7 +2,7 @@
 
 One section per release. Each mod has its own version.
 
-## Unreleased
+## v1.9.1
 
 - **Better Movement 0.1.1**: fixed: while sprinting, the dodge key of the game's own settings did nothing.
 
