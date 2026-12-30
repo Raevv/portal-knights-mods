@@ -2,6 +2,12 @@
 
 One section per release. Each mod has its own version.
 
+## v1.6.0
+
+- **PK Relief 0.6.0** (new): real-looking depth on the ground of every biome and on nearly every block. Stones stick out of the
+  ground, bricks have deep joints, sand has waves. The first time you enter a world, the mod prepares its blocks from your own copy
+  of the game: a few seconds, once. Strength, distance and quality are in the Mods tab.
+
 ## v1.5.0
 
 - **PK Compass 0.6.0**: each NPC now has the same icon as above their head in the game: figure, shopping bag, or the colored

@@ -1,0 +1,4 @@
+// What the mod carries: the shader and the lists. No picture.
+101 RCDATA "shaders/relief.hlsl"
+102 RCDATA "data/blocks.txt"
+103 RCDATA "data/worlds.txt"

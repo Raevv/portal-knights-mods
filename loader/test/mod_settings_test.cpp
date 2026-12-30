@@ -78,6 +78,7 @@ int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     CheckMod("pk-graphics.dll", "pk-graphics.ini");
     CheckMod("PK_Compass.dll", "pk_compass.ini");
+    CheckMod("PK_Relief.dll", "pk_relief.ini");
     CheckMod("PK_Stash.dll", "pk_stash.ini");
     CheckMod("PK_Sort.dll", "pk_sort.ini");
     CheckMod("PK_Craft.dll", "pk_craft.ini");

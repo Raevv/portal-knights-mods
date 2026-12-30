@@ -1,0 +1,124 @@
+; Depth of the relief in blocks (0 = none), texture, recipe of its heights, block.
+0.150 dd8f3c076e surface Bamboo: sides
+0.150 8372451eac surface Bamboo: top and bottom
+0.230 941d89a9d9 surface Basalt
+0.000 a8a4a3e465 none Carpet: sides
+0.000 11e85028a7 none Carpet: top and bottom
+0.180 a53009c2e5 coal Coal
+0.150 e07ba16a7e slabs Colored bricks: bottom
+0.150 3236c505b5 bricks Colored bricks: sides
+0.230 988fb42c66 bricks Colored bricks: top
+0.025 c5cc34eb12 surface Concrete
+0.240 55883cd1fd surface,boost=1 Crystal
+0.200 cf7e202dc8 surface,pull=0.9,reach=0.4 Engraved hard stone: sides
+0.150 a5e6f10c8a surface,pull=0.8,reach=0.5 Engraved hard stone: top and bottom
+0.130 4f6331c86d surface,steep=3.3 Engraved stone
+0.130 63d9d14388 surface,steep=3.3 Engraved stone, colored lines
+0.070 63050bd877 surface Glowing sandstone
+0.000 2aa0ca480f none Ground
+0.250 151871bcb5 surface Ground: bottom
+0.250 17f3518820 surface Ground: bottom
+0.250 2888269ac4 surface Ground: bottom
+0.250 2af2ecc2ee surface Ground: bottom
+0.250 2b8d10b0f1 surface Ground: bottom
+0.250 4a4530fb40 surface Ground: bottom
+0.260 5b8922178c surface Ground: bottom
+0.000 5c2374a3c5 none Ground: bottom
+0.250 661aba49e7 surface Ground: bottom
+0.200 80ffb65793 surface Ground: bottom
+0.250 8469eeb4cc surface Ground: bottom
+0.270 97b37f13b2 surface Ground: bottom
+0.250 a233a3db60 surface Ground: bottom
+0.260 b2dd2bb8b3 surface Ground: bottom
+0.250 b4cd319868 surface Ground: bottom
+0.250 d9d8a92ba5 surface Ground: bottom
+0.300 fc3d7b8954 surface,pull=0.8 Ground: bottom
+0.300 03a6fcd487 surface,pull=0.8 Ground: sides
+0.260 2c73ee056a surface,pull=0.95,reach=0.5 Ground: sides
+0.270 4d1f588c29 surface Ground: sides
+0.262 5355fc891c surface,pull=0.9,reach=0.5 Ground: sides
+0.260 55a5db3545 surface Ground: sides
+0.290 581c4c0033 surface,pull=0.8,reach=0.7 Ground: sides
+0.200 59b3d6b0a7 surface,pull=0.95,reach=0.4 Ground: sides
+0.270 5b3166c832 surface Ground: sides
+0.260 72b83e4e7d surface Ground: sides
+0.260 9cb885e522 surface Ground: sides
+0.260 a6f59c488c surface,pull=0.9,reach=0.7 Ground: sides
+0.270 ad1b37b729 surface Ground: sides
+0.300 b8d78e93a7 surface,pull=0.45,reach=1.2 Ground: sides
+0.280 cd6351b83a surface Ground: sides
+0.266 d6589443d9 surface Ground: sides
+0.260 d6e976c94d surface Ground: sides
+0.300 e60c5bc00b surface,pull=0.85 Ground: sides
+0.260 f5067b1114 surface Ground: sides
+0.260 f59a7defc7 surface Ground: sides
+0.280 f5a22d8b8d surface,pull=0.7,reach=0.8 Ground: sides
+0.260 fff1816dcb surface Ground: sides
+0.250 0fb158af9c surface Ground: top
+0.250 1263f14650 surface Ground: top
+0.260 213eab89fd surface Ground: top
+0.300 301f631a45 surface,grain=3,boost=1.2 Ground: top
+0.300 3992ad77c5 surface,grain=3,boost=1.2 Ground: top
+0.250 3d34913225 surface Ground: top
+0.231 47c1f6e101 surface Ground: top
+0.200 67a2a38123 surface,pull=0.9,steep=0.9 Ground: top
+0.260 8a1c01a531 surface Ground: top
+0.231 8bf140c29c surface Ground: top
+0.300 a91f40ca2d surface,grain=3,boost=1.2 Ground: top
+0.300 b6de45e220 surface,grain=3,boost=1.2 Ground: top
+0.280 ba3e484adf surface,grain=2.4,boost=1.2 Ground: top
+0.200 bdad7badc9 surface,pull=0.9,reach=0.6 Ground: top
+0.250 bdfbef4967 surface Ground: top
+0.250 c3326b64c4 surface Ground: top
+0.250 cdf30d8ec0 surface Ground: top
+0.310 ead56d1250 surface Ground: top
+0.250 ef04bc58f7 surface,grain=1.2,boost=1.2 Ground: top
+0.260 f862efd77b surface,grain=3,boost=1.2 Ground: top
+0.000 22cf9b1992 none Ground: top and sides
+0.230 b38d1ccf28 surface,pull=0.9,reach=0.4 Hard stone: sides
+0.200 f77227ae15 surface,pull=0.9,reach=0.5 Hard stone: top and bottom
+0.120 efc770f49a surface Jade
+0.120 f33243d961 slabs Large bricks: sides
+0.100 d09b226054 slabs Large bricks: top and bottom
+0.170 52a8537204 logs Logs: bottom
+0.150 80f52fcd2b bark Logs: sides
+0.170 3ccd33049d logs Logs: top
+0.150 0518421775 surface Marble
+0.120 e7626f5135 surface Metal plates
+0.260 ca3a238145 surface Obsidian
+0.130 7646a307f0 surface Old stone: bottom
+0.197 cb616f7335 surface Old stone: sides
+0.261 6bcc6a14be surface Old stone: top
+0.120 514c9d14a7 surface Parquet: bottom
+0.080 579f0fe599 slabs,wall=2.2,seed=5 Parquet: sides
+0.080 61809271a5 slabs,wall=2.2,seed=5,joint=0.25 Parquet: top
+0.105 7d2a27ccfe surface,pull=0.95,reach=0.22 Planks: sides
+0.155 68ff0f6395 surface,pull=0.95,reach=0.22 Planks: top and bottom
+0.100 3b00741322 surface Polished jade: sides
+0.100 82019df4e1 surface Polished jade: top and bottom
+0.100 a99dedc8e6 surface,pull=0.95,reach=0.5 Polished marble: sides
+0.100 3aade5afb1 surface,pull=0.95,reach=0.5 Polished marble: top and bottom
+0.070 31c0ba7719 surface Polished obsidian: sides
+0.070 a403f138e7 surface Polished obsidian: top and bottom
+0.200 bba96056fd surface Polished sky stone: sides
+0.180 ada384b64d surface Polished sky stone: top and bottom
+0.070 a95a222ec3 surface Roof tiles: bottom
+0.131 2ecc399692 surface Roof tiles: sides
+0.070 f9e6ce4907 surface Roof tiles: top
+0.150 65502a6cce surface,grain=0.8,pull=0.9,reach=0.4,boost=1 Sand
+0.250 da54ff1d0f surface Sky stone
+0.110 e90715b8f0 bricks Small bricks: sides
+0.120 f2312430a3 bricks Small bricks: top and bottom
+0.120 4f23c12700 surface,boost=1 Snow: bottom
+0.130 96378e3e62 surface,boost=1 Snow: sides
+0.130 2c47b22d31 surface,boost=1 Snow: top
+0.230 3b832a97e5 surface,grain=0.8,pull=0.9,reach=0.5 Soil
+0.180 c6c09b7c2d surface,pull=0.9,reach=0.4 Stone bricks: bottom
+0.250 727b9da25f bricks Stone bricks: sides
+0.180 66634bf154 bricks Stone bricks: top
+0.228 1bd1c5d4f5 surface Stone: sides
+0.300 aafc2ddece surface Stone: top and bottom
+0.110 78c4725619 straw Straw: bottom
+0.110 1de27f4ba2 straw Straw: sides
+0.110 fd8e1783ae straw Straw: top
+0.000 6b05648128 none Test block

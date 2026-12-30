@@ -1,0 +1,14 @@
+{
+  "id": "pk-relief",
+  "name": "PK Relief",
+  "description": "Real-looking depth on the ground and the blocks: stones, bricks, wood, sand, grass.",
+  "version": "0.6.0",
+  "status": "beta",
+  "dependencies": ["loader"],
+  "files": [
+    { "from": "build:PK_Relief.dll", "to": "mods/plugins/PK_Relief.dll" }
+  ],
+  "configFiles": ["mods/config/pk_relief.ini", "mods/config/pk_relief/heights.bin"],
+  "obsoleteFiles": ["mods/plugins/pk-pom.dll"],
+  "licenses": ["minhook", "imgui"]
+}

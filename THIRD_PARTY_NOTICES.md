@@ -13,6 +13,9 @@ This repository includes code by other authors. Each release zip carries the ful
 The PK Graphics shaders were written for this project. They follow published methods: visibility bitmask (Therrien,
 Levesque and Gilet, 2023) and slice-based occlusion (Jimenez et al., 2016).
 
+PK Relief was also written for this project, from published methods: parallax occlusion mapping (Tatarchuk, 2006), total
+variation noise removal (Chambolle, 2004) and integration of normal maps with a Fourier transform (Frankot and Chellappa, 1988).
+
 ## Image
 
 `mods/pk-sort/config/pk_sort_button.png` was generated with ChatGPT for this project.
