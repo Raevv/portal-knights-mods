@@ -81,6 +81,21 @@ constexpr PKSetting kSettings[] = {
     pk::Toggle("Pause while fighting or building", "DepthOfField", "PauseOnAction", "0", ON),
     pk::Slider("Pause (seconds)", "DepthOfField", "PauseSeconds", "4", 0.5f, 30, 0.5f, ON "&DepthOfField.PauseOnAction=1"),
 #undef ON
+
+#define ON "AutoExposure.Enabled=1"
+    pk::Header("Auto exposure"),
+    pk::Toggle("Enabled", "AutoExposure", "Enabled", "1"),
+    pk::Key("Key: auto exposure on / off", "AutoExposure", "ToggleKey", "F11", ON),
+    pk::Slider("Strength", "AutoExposure", "Strength", "0.6", 0, 1, 0.01f, ON),
+    pk::Slider("Darkens at most (EV)", "AutoExposure", "MinEV", "-1.0", -4, 0, 0.05f, ON),
+    pk::Slider("Brightens at most (EV)", "AutoExposure", "MaxEV", "1.5", 0, 4, 0.05f, ON),
+    pk::Slider("Darker / brighter (EV)", "AutoExposure", "Compensation", "0.0", -2, 2, 0.05f, ON),
+    pk::Slider("Seconds to get used to light", "AutoExposure", "SpeedUp", "1.0", 0.1f, 10, 0.1f, ON),
+    pk::Slider("Seconds to get used to darkness", "AutoExposure", "SpeedDown", "3.0", 0.1f, 10, 0.1f, ON),
+    pk::Slider("Darkest part ignored (%)", "AutoExposure", "LowPercentile", "50", 0, 90, 1, ON),
+    pk::Slider("Brightest part ignored above (%)", "AutoExposure", "HighPercentile", "95", 10, 100, 1, ON),
+    pk::Slider("Weight of the center", "AutoExposure", "CenterWeight", "0.5", 0, 1, 0.01f, ON),
+#undef ON
 };
 }  // namespace
 

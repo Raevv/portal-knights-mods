@@ -17,6 +17,10 @@ struct Config {
     bool  dofOn = true;  float dofBlur = 2.5f, dofRange = 0.6f, dofTransition = 2.0f, dofMinFocus = 12.0f, dofSpeed = 3.0f;
     bool  dofPause = false; float dofPauseSeconds = 4.0f;
 
+    bool  expoOn = true; int expoKey = 0x7A;   // F11
+    float expoStrength = 0.6f, expoMin = -1.0f, expoMax = 1.5f, expoCompensation = 0.0f, expoUp = 1.0f, expoDown = 3.0f,
+          expoLow = 50.0f, expoHigh = 95.0f, expoCenter = 0.5f;
+
     int   slices = 2, steps = 5, denoise = 3, history = 16, dofTaps = 16, raysSteps = 20;
     std::string preset = "Medium";
 

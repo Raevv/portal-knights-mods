@@ -53,3 +53,26 @@ public:
     StateGuard(const StateGuard&) = delete;
     StateGuard& operator=(const StateGuard&) = delete;
 };
+
+// Same for the compute stage, which only auto exposure uses.
+class ComputeGuard {
+    ID3D11DeviceContext1* c;
+    ID3D11ComputeShader* cs = nullptr; ID3D11ShaderResourceView* srv[3] = {}; ID3D11UnorderedAccessView* uav[2] = {};
+    ID3D11Buffer* cb = nullptr; UINT first = 0, count = 0;
+public:
+    explicit ComputeGuard(ID3D11DeviceContext1* ctx) : c(ctx) {
+        c->CSGetShader(&cs, nullptr, nullptr); c->CSGetShaderResources(0, 3, srv); c->CSGetUnorderedAccessViews(0, 2, uav);
+        c->CSGetConstantBuffers1(0, 1, &cb, &first, &count);
+    }
+    ~ComputeGuard() {
+        const UINT keep[2] = {~0u, ~0u};   // hidden counters stay as they are
+        c->CSSetShader(cs, nullptr, 0); c->CSSetUnorderedAccessViews(0, 2, uav, keep); c->CSSetShaderResources(0, 3, srv);
+        if (cb) c->CSSetConstantBuffers1(0, 1, &cb, &first, &count); else { ID3D11Buffer* n = nullptr; c->CSSetConstantBuffers(0, 1, &n); }
+        if (cs) cs->Release();
+        if (cb) cb->Release();
+        for (auto* p : srv) if (p) p->Release();
+        for (auto* p : uav) if (p) p->Release();
+    }
+    ComputeGuard(const ComputeGuard&) = delete;
+    ComputeGuard& operator=(const ComputeGuard&) = delete;
+};

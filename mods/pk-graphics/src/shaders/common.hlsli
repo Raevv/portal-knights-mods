@@ -1,4 +1,4 @@
-// PK Graphics shaders, version 3
+// PK Graphics shaders, version 4
 // Shared constants and helpers.
 #ifndef PKG_COMMON
 #define PKG_COMMON
@@ -25,6 +25,10 @@ cbuffer Settings : register(b0)
     float4 Shaft;      // enabled, intensity, density, longest distance (blocks)
     float4 Shaft2;     // steps, focus around the sun, color saturation, haze kept in open air
     float4 Shaft3;     // threshold: how much shade the rays need around them
+    float4 Expo;       // auto exposure: strength, lowest EV, highest EV, compensation (EV)
+    float4 Expo2;      // seconds to adapt to light, to darkness, darkest and brightest part of the measure (0 to 1)
+    float4 Expo3;      // center weight, mouse cursor visible, number of its appearances, seconds since the last one
+    float4 Expo4;      // 1 = adapt at once, GPU time in ms, unused, unused
 };
 
 // Raw copies of the game's own constants, taken while it draws the terrain.

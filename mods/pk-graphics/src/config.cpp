@@ -11,6 +11,30 @@ std::wstring g_ini, g_cmd, g_logs;
 FILETIME g_time = {};
 bool g_first = true;
 
+// Also added to files made by an older version.
+#define AUTO_EXPOSURE \
+"[AutoExposure]\r\n" \
+"; The image adapts to brightness, like the eye. Nights and caves stay dark, but readable\r\n" \
+"Enabled=1\r\n" \
+"; Key that turns only this effect on and off. 0 = no key\r\n" \
+"ToggleKey=F11\r\n" \
+"; 0 = image of the game, 1 = everything brought to the same brightness, within the limits below\r\n" \
+"Strength=0.6\r\n" \
+"; Limits in EV: -1 = half the light at most, 1.5 = nearly 3 times the light at most\r\n" \
+"MinEV=-1.0\r\n" \
+"MaxEV=1.5\r\n" \
+"; Brighter (+) or darker (-) image, in EV\r\n" \
+"Compensation=0.0\r\n" \
+"; Seconds to get used to light, then to darkness\r\n" \
+"SpeedUp=1.0\r\n" \
+"SpeedDown=3.0\r\n" \
+"; Parts of the image that count: the darkest 50% and the brightest 5% (above 95) are ignored\r\n" \
+"LowPercentile=50\r\n" \
+"HighPercentile=95\r\n" \
+"; 0 = the whole image counts the same, 1 = mostly the center\r\n" \
+"CenterWeight=0.5\r\n" \
+"\r\n"
+
 const char* kDefault =
 "; PK Graphics settings. Saved changes apply while the game is running.\r\n"
 "; Delete this file to get the default values back.\r\n"
@@ -104,6 +128,7 @@ const char* kDefault =
 "PauseOnAction=0\r\n"
 "PauseSeconds=4\r\n"
 "\r\n"
+AUTO_EXPOSURE
 "[Quality]\r\n"
 "; Only used with Preset=Custom\r\n"
 "Slices=2\r\n"
@@ -114,7 +139,7 @@ const char* kDefault =
 "GodRaySteps=20\r\n"
 "\r\n"
 "[Debug]\r\n"
-"; 0 off, 1 depth, 2 normals, 3 occlusion, 4 bounced light, 5 sunlight, 6 fog, 7 blur, 8 sky color, 9 world grid, 10 history, 11 god rays\r\n"
+"; 0 off, 1 depth, 2 normals, 3 occlusion, 4 bounced light, 5 sunlight, 6 fog, 7 blur, 8 sky color, 9 world grid, 10 history, 11 god rays, 12 auto exposure\r\n"
 "View=0\r\n"
 "LogTimings=1\r\n"
 "; Folder for test captures (empty = mods\\logs\\pk-graphics-captures)\r\n"
@@ -205,6 +230,19 @@ void Load(Config& c) {
     c.dofPause        = On(s, L"PauseOnAction", false);
     c.dofPauseSeconds = Num(s, L"PauseSeconds", d.dofPauseSeconds, 0.5f, 60);
 
+    s = L"AutoExposure";
+    c.expoOn  = On(s, L"Enabled", true);
+    c.expoKey = Key(Text(s, L"ToggleKey"), d.expoKey);
+    c.expoStrength = Num(s, L"Strength", d.expoStrength, 0, 1);
+    c.expoMin      = Num(s, L"MinEV", d.expoMin, -6, 0);
+    c.expoMax      = Num(s, L"MaxEV", d.expoMax, 0, 6);
+    c.expoCompensation = Num(s, L"Compensation", d.expoCompensation, -4, 4);
+    c.expoUp       = Num(s, L"SpeedUp", d.expoUp, 0.05f, 30);
+    c.expoDown     = Num(s, L"SpeedDown", d.expoDown, 0.05f, 30);
+    c.expoLow      = Num(s, L"LowPercentile", d.expoLow, 0, 98);
+    c.expoHigh     = std::max(Num(s, L"HighPercentile", d.expoHigh, 1, 100), c.expoLow + 1);
+    c.expoCenter   = Num(s, L"CenterWeight", d.expoCenter, 0, 1);
+
     std::wstring p = Text(L"General", L"Preset");
     for (auto& ch : p) ch = towlower(ch);
     if (p == L"low")         { c.preset = "Low";    c.slices = 1; c.steps = 4; c.denoise = 2; c.history = 20; c.dofTaps = 8; c.raysSteps = 12; }
@@ -220,7 +258,7 @@ void Load(Config& c) {
     } else                   { c.preset = "Medium"; c.slices = 2; c.steps = 6; c.denoise = 3; c.history = 16; c.dofTaps = 16; c.raysSteps = 20; }
 
     s = L"Debug";
-    c.debugView  = (int)Num(s, L"View", 0, 0, 11);
+    c.debugView  = (int)Num(s, L"View", 0, 0, 12);
     c.logTimings = On(s, L"LogTimings", true);
     c.skyDepth   = Num(s, L"SkyDepth", d.skyDepth, 0.9f, 1.0f);
     c.captureDir = Text(s, L"CaptureFolder");
@@ -238,6 +276,18 @@ void Init(const std::wstring& gameDir) {
         DWORD n; WriteFile(f, kDefault, (DWORD)strlen(kDefault), &n, nullptr);
         CloseHandle(f);
         LOG_INFO("Default settings written to mods\\config\\pk-graphics.ini");
+    } else {
+        // Files from before 0.5.0: show the new settings, touch nothing else.
+        wchar_t b[8];
+        if (!GetPrivateProfileSectionW(L"AutoExposure", b, 8, g_ini.c_str())) {
+            f = CreateFileW(g_ini.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (f != INVALID_HANDLE_VALUE) {
+                const std::string t = std::string("\r\n\r\n") + AUTO_EXPOSURE;
+                DWORD n; WriteFile(f, t.data(), (DWORD)t.size(), &n, nullptr);
+                CloseHandle(f);
+                LOG_INFO("Auto exposure settings added to mods\\config\\pk-graphics.ini");
+            }
+        }
     }
 }
 bool Poll(Config& out) {

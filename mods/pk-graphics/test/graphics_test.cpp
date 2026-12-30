@@ -7,7 +7,9 @@
 #include <d3d11sdklayers.h>
 #include <d3dcompiler.h>
 #include <dxgi1_2.h>
+#include <cfloat>
 #include <cmath>
+#include <functional>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -68,7 +70,10 @@ float4 PSSky(QO i) : SV_Target { float2 n=float2(i.uv.x*2-1,1-i.uv.y*2); float3 
 )";
 
 ID3D11Device* dev; ID3D11DeviceContext* ctx; ID3D11DeviceContext1* c1; IDXGISwapChain* sc; HWND wnd; bool dropDepth = true, splitScene = true;
-UINT MS = 1; ID3D11Texture2D *sceneT, *depthT, *shT, *flatT; ID3D11RenderTargetView *sceneR, *backR; ID3D11ShaderResourceView *sceneS, *shS; ID3D11DepthStencilView *depthV, *shV;
+UINT MS = 1; DXGI_FORMAT FMT = DXGI_FORMAT_R16G16B16A16_FLOAT;   // as in the game
+float flatV = -1;   // auto exposure test: a plain gray scene of this display value
+ID3D11ComputeShader* gameCs; ID3D11UnorderedAccessView* gameUav;
+ID3D11Texture2D *sceneT, *depthT, *shT, *flatT; ID3D11RenderTargetView *sceneR, *backR; ID3D11ShaderResourceView *sceneS, *shS; ID3D11DepthStencilView *depthV, *shV;
 ID3D11Buffer *ring, *vb; UINT ringAt = 0, vcount = 0, W = 1920, H = 1080;
 std::map<std::string, ID3D11DeviceChild*> sh; ID3D11InputLayout* il;
 ID3D11BlendState *bOff, *bOn; ID3D11DepthStencilState *dOn, *dRead, *dNone; ID3D11RasterizerState* rs; ID3D11SamplerState *sLin, *sCmp;
@@ -83,7 +88,7 @@ ID3DBlob* Comp(const char* e, const char* t) {
 void Sized() {
     Rel(sceneT); Rel(depthT); Rel(flatT); Rel(sceneR); Rel(sceneS); Rel(depthV); Rel(backR);
     ID3D11Texture2D* bb; sc->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&bb); dev->CreateRenderTargetView(bb, nullptr, &backR); bb->Release();
-    D3D11_TEXTURE2D_DESC d = {W, H, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_TEXTURE2D_DESC d = {W, H, 1, 1, FMT, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 0, 0};
     dev->CreateTexture2D(&d, nullptr, &flatT); dev->CreateShaderResourceView(flatT, nullptr, &sceneS); d.SampleDesc.Count = MS;
     if (MS > 1) dev->CreateTexture2D(&d, nullptr, &sceneT); else { sceneT = flatT; sceneT->AddRef(); }
     dev->CreateRenderTargetView(sceneT, nullptr, &sceneR);
@@ -122,6 +127,10 @@ Snap Take() {
     D3D11_VIEWPORT vp[16]; UINT nv = 16; ctx->RSGetViewports(&nv, vp); s.n.push_back(nv); for (UINT i = 0; i < nv; ++i) for (int k = 0; k < 6; ++k) s.n.push_back(((UINT*)&vp[i])[k]);
     D3D11_RECT rc[16]; UINT nr = 16; ctx->RSGetScissorRects(&nr, rc); s.n.push_back(nr);
     ID3D11InputLayout* l; ctx->IAGetInputLayout(&l); s.p.push_back(l); Rel(l); D3D11_PRIMITIVE_TOPOLOGY t; ctx->IAGetPrimitiveTopology(&t); s.n.push_back(t);
+    ID3D11ComputeShader* cs; ctx->CSGetShader(&cs, 0, 0); s.p.push_back(cs); Rel(cs);
+    ID3D11UnorderedAccessView* ua[4]; ctx->CSGetUnorderedAccessViews(0, 4, ua); for (auto* x : ua) { s.p.push_back(x); if (x) x->Release(); }
+    ctx->CSGetShaderResources(0, 8, v); for (int i = 0; i < 8; ++i) { s.p.push_back(v[i]); if (v[i]) v[i]->Release(); }
+    c1->CSGetConstantBuffers1(0, 4, b, f, n); for (int i = 0; i < 4; ++i) { s.p.push_back(b[i]); if (b[i]) { s.n.push_back(f[i]); s.n.push_back(n[i]); b[i]->Release(); } }
     ID3D11Buffer* vbx; UINT st, of; ctx->IAGetVertexBuffers(0, 1, &vbx, &st, &of); s.p.push_back(vbx); s.n.push_back(st); s.n.push_back(of); Rel(vbx);
     return s;
 }
@@ -170,6 +179,7 @@ void Matrices(const Cam& c, V4* vp, V4& rowZ, V3& f, V3& r, V3& u) {
 }
 const V3 kSun = norm({.55f, .6f, -.45f});
 void Frame(const Cam& cam, bool ui, bool uiOnly = false) {
+    if (ringAt > (1u << 19)) ringAt = 1u << 20;   // start again between two images: in the middle, constants still in use would be lost
     struct { V4 vp[4], sh[12], rowZ, amb, rest[7]; } v = {}; static_assert(sizeof v == 400);
     V3 f, r, u; Matrices(cam, v.vp, v.rowZ, f, r, u);
     v.amb = {.42f, .42f, .52f, 0};
@@ -206,9 +216,13 @@ void Frame(const Cam& cam, bool ui, bool uiOnly = false) {
     Pipe("VSQuad", "PSSky", bOff, dRead, false); Vs(0, q, sizeof q); Ps(0, q, sizeof q); ctx->Draw(4, 0);
     V4 water[5] = {{.3f, -1, .6f, -.8f}, {.95f}, {.2f, .4f, .8f, .35f}};
     Pipe("VSQuad", "PSFlat", bOn, dRead, false); Vs(0, water, sizeof water); Ps(0, water, sizeof water); CheckedDraw(4, "first transparent draw");
+    if (flatV >= 0) {   // plain scene, with a darker square whose value tells the exposure
+        V4 a[5] = {{-1, -1, 1, 1}, {}, {flatV, flatV, flatV, 1}}, b[5] = {{-.1f, -.1f, .1f, .1f}, {}, {.2f, .2f, .2f, 1}};
+        Pipe("VSQuad", "PSFlat", bOff, dNone, false); Vs(0, a, sizeof a); Ps(0, a, sizeof a); ctx->Draw(4, 0); Vs(0, b, sizeof b); Ps(0, b, sizeof b); ctx->Draw(4, 0);
+    }
     // The game drops its depth here: from now on it may hold anything.
     if (dropDepth) { c1->DiscardView(depthV); ctx->ClearDepthStencilView(depthV, D3D11_CLEAR_DEPTH, .97f, 0); }
-    if (MS > 1) ctx->ResolveSubresource(flatT, 0, sceneT, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+    if (MS > 1) ctx->ResolveSubresource(flatT, 0, sceneT, 0, FMT);
     ctx->OMSetRenderTargets(1, &backR, nullptr); V4 full[5] = {{-1, -1, 1, 1}};
     Pipe("VSQuad", "PSCopy", bOff, dNone, false); Vs(0, full, sizeof full); Ps(0, full, sizeof full); ctx->PSSetShaderResources(0, 1, &sceneS); CheckedDraw(4, "composition");
     if (ui) for (int k = 0; k < 6; ++k) { V4 h[5] = {{-.96f + k * .06f, .88f, -.92f + k * .06f, .95f}, {}, {1, .1f, .1f, 1}}; Pipe("VSQuad", "PSFlat", bOn, dNone, false); Vs(0, h, sizeof h); Ps(0, h, sizeof h); ctx->Draw(4, 0); }
@@ -227,17 +241,94 @@ void Run(int n, const Cam& c, float yawStep = 0) { Cam k = c; for (int i = 0; i 
 std::string Log() { std::ifstream f(dir + L"\\mods\\logs\\pk-graphics.log"); return {std::istreambuf_iterator<char>(f), {}}; }
 void WaitFor(const char* text, const Cam& c) { for (int i = 0; i < 600 && Log().find(text) == std::string::npos; ++i) { Run(1, c); Sleep(15); } CHECK(Log().find(text) != std::string::npos, "log never said: %s", text); }
 
+// ---- Auto exposure ----
+// Answers of Windows replaced in this process only: the test window is never in front, and must not take the mouse.
+bool fakeFront = false, fakeCursor = false; int fakeKey = 0;
+HWND WINAPI FakeFront() { return fakeFront ? wnd : nullptr; }
+BOOL WINAPI FakeCursor(CURSORINFO* c) { c->flags = fakeCursor ? CURSOR_SHOWING : 0; c->hCursor = nullptr; c->ptScreenPos = {}; return TRUE; }
+SHORT WINAPI FakeKey(int k) { return k == fakeKey ? (SHORT)0x8000 : 0; }
+void Replace(const char* name, void* with) {
+    BYTE* at = (BYTE*)GetProcAddress(GetModuleHandleW(L"user32.dll"), name); BYTE jump[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0}; memcpy(jump + 2, &with, 8);
+    DWORD old; CHECK(at && VirtualProtect(at, 12, PAGE_EXECUTE_READWRITE, &old), "%s cannot be replaced", name); if (!at) return;
+    memcpy(at, jump, 12); VirtualProtect(at, 12, old, &old); FlushInstructionCache(GetCurrentProcess(), at, 12);
+}
+double Now() { LARGE_INTEGER a, f; QueryPerformanceCounter(&a); QueryPerformanceFrequency(&f); return (double)a.QuadPart / f.QuadPart; }
+// Exposure really seen on the screen, in EV.
+double Ev(const Cam& c) {
+    Pump(); Frame(c, true); auto p = Read(); sc->Present(0, 0); double s = 0; int n = 0;
+    for (UINT y = H / 2 - 30; y < H / 2 + 30; ++y) for (UINT x = W / 2 - 50; x < W / 2 + 50; ++x) { s += p[(y * W + x) * 4 + 1]; ++n; }
+    return 2.2 * std::log2(s / n / 255 / .2);
+}
+double Hold(double seconds, const Cam& c, int pause = 4) { const double t = Now(); double e; do { e = Ev(c); Sleep(pause); } while (Now() - t < seconds); return e; }
+void ExposureTest(const Cam& a, const Cam& far_, const std::function<void(const char*)>& ini, bool time) {
+#define ONLY "[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n[AutoExposure]\r\n"
+    auto set = [&](const char* more) { ini((std::string(ONLY) + more).c_str()); Sleep(550); Run(3, a); };
+    auto shot = [&](const Cam& c) { Pump(); Frame(c, true); auto p = Read(); sc->Present(0, 0); return p; };
+    auto want = [](double v, double k = .6, double lo = -1, double hi = 1.5) { return std::min(std::max(k * (-2 - 2.2 * std::log2(v)), lo), hi); };
+    auto near_ = [](double x, double y, double by, const char* what) { printf("  %-46s %+.3f (wanted %+.3f)\n", what, x, y); CHECK(std::fabs(x - y) <= by, "%s: %.3f instead of %.3f", what, x, y); };
+
+    double t;
+    if (!time) {
+    set("Enabled=0\r\n"); auto off = shot(a);
+    set("Strength=0\r\n"); Hold(.8, a); CHECK(Diff(off, shot(a)) == 0, "strength 0 changes the image");
+    set("MinEV=0\r\nMaxEV=0\r\n"); Hold(.8, a); CHECK(Diff(off, shot(a)) == 0, "0 EV changes the image");
+    set("Compensation=1\r\n"); Hold(2, a); auto on = shot(a); CHECK(Diff(off, on) > 1, "the exposure changes nothing");
+    double ui = 0; for (UINT y = 40; y < 55; ++y) for (UINT x = 45; x < 65; ++x) for (int k = 0; k < 3; ++k) ui += std::abs(on[(y * W + x) * 4 + k] - off[(y * W + x) * 4 + k]); CHECK(ui == 0, "exposure on the interface (%.0f)", ui);
+    int cut = 0; for (size_t i = 0; i < on.size(); ++i) cut += i % 4 != 3 && on[i] == 255 && off[i] < 250; CHECK(cut == 0, "%d values newly cut at white", cut);
+
+    set(""); flatV = .3f; Hold(5, a); near_(Hold(.1, a), want(.3), .16, "dark scene");
+    flatV = .02f; Hold(5, a); near_(Hold(.1, a), 1.5, .03, "very dark scene: limit"); flatV = .95f; Hold(3, a); near_(Hold(.1, a), want(.95), .16, "very bright scene");
+
+    } else { set("");
+    // Same speed at any frame rate. Level reached after a given time.
+    double early[2][2];
+    for (int k = 0; k < 2; ++k) { flatV = .3f; Hold(5, a, k ? 45 : 1); flatV = .55f; early[k][0] = Hold(.5, a, k ? 45 : 1); Hold(2.5, a, k ? 45 : 1); flatV = .3f; early[k][1] = Hold(1, a, k ? 45 : 1); }
+    near_(early[1][0], early[0][0], .12, "to light, after 0.5 s: 20 fps and fast"); near_(early[1][1], early[0][1], .10, "to darkness, after 1 s: 20 fps and fast");
+    flatV = .3f; Hold(5, a); const double dark = Ev(a); flatV = .55f; const double light = Hold(3, a); flatV = .3f; Hold(6, a); flatV = .55f; t = Now(); double up; while (Ev(a) > light + .08 && Now() - t < 5); up = Now() - t;
+    Hold(3, a); flatV = .3f; t = Now(); while (Ev(a) < dark - .20 && Now() - t < 9); printf("  adapted to light in %.2f s, to darkness in %.2f s\n", up, Now() - t);
+    CHECK(up > .6 && up < 1.6, "to light in %.2f s", up); CHECK(Now() - t > 1.2 && Now() - t < 4, "to darkness in %.2f s", Now() - t);
+
+    // Flashes and small changes.
+    Hold(5, a); const double calm = Ev(a); double move = 0;
+    flatV = .6f; for (t = Now(); Now() - t < .06;) move = std::max(move, std::fabs(Ev(a) - calm)); flatV = .3f; for (t = Now(); Now() - t < .8;) move = std::max(move, std::fabs(Ev(a) - calm));
+    printf("  flash of 0.06 s and 2.2 EV: moves by %.3f EV\n", move); CHECK(move < .25, "a flash moves the exposure by %.3f EV", move);
+    flatV = .3f; Hold(4, a); double lo = 9, hi = -9; for (t = Now(); Now() - t < 4;) { flatV = .3f * (1 + .035f * (float)std::sin((Now() - t) * 9)); const double e = Ev(a) ; lo = std::min(lo, e); hi = std::max(hi, e); }
+    flatV = .3f; printf("  torch (+-0.1 EV): moves by %.3f EV\n", hi - lo); CHECK(hi - lo < .06, "a torch makes the image pump by %.3f EV", hi - lo);
+
+    } if (!time) {
+    // At once after a teleport, a loading screen, the key.
+    flatV = .3f; Hold(5, a); flatV = .55f; near_((Ev(far_), Ev(far_)), want(.55), .06, "teleport: second image");
+    flatV = .3f; Hold(5, far_); for (t = Now(); Now() - t < .7;) { sc->Present(0, 0); Sleep(5); } flatV = .55f; near_((Ev(far_), Ev(far_)), want(.55), .06, "after a loading: second image");
+
+    // Menu: the mouse cursor appears. Then the camera moves with a visible cursor.
+    fakeFront = true; flatV = .3f; Hold(5, a); const double before = Ev(a); fakeCursor = true; Hold(.1, a); flatV = .55f; near_(Hold(2, a), before, .03, "menu open: value held");
+    Cam turned = a; turned.yaw += .1f; Ev(turned); near_(Hold(2.5, turned), want(.55), .2, "camera moves with a cursor: goes on");
+    fakeCursor = false; Hold(.2, a); flatV = .3f; Hold(5, a); fakeCursor = true; Hold(.6, a); flatV = .55f; Hold(.6, a); fakeCursor = false; near_(Hold(2.5, a), want(.55), .2, "menu closed: goes on");
+    fakeKey = 0x7A; Run(2, a); fakeKey = 0; near_(Hold(.7, a), 0, .01, "F11: off"); fakeKey = 0x7A; Run(2, a); fakeKey = 0; Hold(.8, a); near_(Ev(a), want(.55), .06, "F11: on"); fakeFront = false;
+
+    ini("[Debug]\r\nView=12\r\n"); Sleep(550); flatV = -1; Hold(1, a); Hold(1, far_); }
+    flatV = -1;
+    ini("");
+}
+
 int wmain(int argc, wchar_t** argv) {
     wchar_t exe[MAX_PATH]; GetModuleFileNameW(nullptr, exe, MAX_PATH); dir = exe; dir.resize(dir.find_last_of(L'\\'));
     const bool captures = argc > 1 && !wcscmp(argv[1], L"captures");
     if (argc > 1 && !wcscmp(argv[1], L"msaa")) MS = 4;
+    if (argc > 1 && !wcscmp(argv[1], L"mods")) FMT = DXGI_FORMAT_R8G8B8A8_UNORM;   // another format, just in case
+    Replace("GetForegroundWindow", (void*)&FakeFront); Replace("GetCursorInfo", (void*)&FakeCursor); Replace("GetAsyncKeyState", (void*)&FakeKey);
     const std::string preset = argc > 2 ? [&] { std::string t; for (wchar_t* q = argv[2]; *q; ++q) t += (char)*q; return t; }() : "Medium";
     for (auto* d : {L"\\mods", L"\\mods\\config", L"\\mods\\logs", L"\\mods\\config\\pk-graphics"}) CreateDirectoryW((dir + d).c_str(), nullptr);
     DeleteFileW((dir + L"\\mods\\logs\\pk-graphics.log").c_str());
     auto ini = [&](const char* more) { Write(L"\\mods\\config\\pk-graphics.ini", "[General]\r\nPreset=" + preset + "\r\n" + more); };
-    ini("[Debug]\r\nNameShaders=1\r\n");
+    ini("[AutoExposure]\r\nEnabled=0\r\n[Debug]\r\nNameShaders=1\r\n");   // an image that adapts cannot be compared: see ExposureTest
+    const bool upgrade = argc > 1 && !wcscmp(argv[1], L"exposure"); if (upgrade) ini("[Fog]\r\nStart=61\r\n[Debug]\r\nNameShaders=1");   // file of an older version, no line end
     HMODULE dll = LoadLibraryW((dir + L"\\pk-graphics.dll").c_str()); CHECK(dll, "DLL not loaded (%lu)", GetLastError()); if (!dll) return 1;
     auto init = (bool (*)())GetProcAddress(dll, "PK_ModInit"); auto stop = (void (*)())GetProcAddress(dll, "PK_ModShutdown"); CHECK(init && init(), "PK_ModInit");
+    if (upgrade) {
+        const std::wstring f = dir + L"\\mods\\config\\pk-graphics.ini"; auto num = [&](const wchar_t* s, const wchar_t* k) { wchar_t b[32]; GetPrivateProfileStringW(s, k, L"-99", b, 32, f.c_str()); return _wtof(b); };
+        CHECK(num(L"Fog", L"Start") == 61 && num(L"Debug", L"NameShaders") == 1 && num(L"AutoExposure", L"Strength") == .6 && num(L"AutoExposure", L"CenterWeight") == .5, "settings of an older version not completed");
+    }
 
     // Other mods of this repository, loaded after this one as in the game.
     std::vector<HMODULE> others;
@@ -268,6 +359,11 @@ int wmain(int argc, wchar_t** argv) {
     D3D11_TEXTURE2D_DESC td = {4096, 4096, 1, 1, DXGI_FORMAT_R16_TYPELESS, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE}; dev->CreateTexture2D(&td, nullptr, &shT);
     D3D11_DEPTH_STENCIL_VIEW_DESC dv = {DXGI_FORMAT_D16_UNORM, D3D11_DSV_DIMENSION_TEXTURE2D}; dev->CreateDepthStencilView(shT, &dv, &shV); D3D11_SHADER_RESOURCE_VIEW_DESC sv = {DXGI_FORMAT_R16_UNORM, D3D11_SRV_DIMENSION_TEXTURE2D}; sv.Texture2D.MipLevels = 1; dev->CreateShaderResourceView(shT, &sv, &shS);
     Sized();
+    {   // something in the compute stage, to see it come back
+        const char* code = "RWStructuredBuffer<uint> u : register(u0); [numthreads(1,1,1)] void main() { u[0] = 1; }"; ID3DBlob* c = nullptr; D3DCompile(code, strlen(code), "c", nullptr, nullptr, "main", "cs_5_0", 0, 0, &c, nullptr);
+        dev->CreateComputeShader(c->GetBufferPointer(), c->GetBufferSize(), nullptr, &gameCs); c->Release(); ID3D11Buffer* u; D3D11_BUFFER_DESC ud = {64, D3D11_USAGE_DEFAULT, D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 4}; dev->CreateBuffer(&ud, nullptr, &u); dev->CreateUnorderedAccessView(u, nullptr, &gameUav); u->Release();
+        ctx->CSSetShader(gameCs, nullptr, 0); ctx->CSSetUnorderedAccessViews(0, 1, &gameUav, nullptr); UINT f = 16, n = 16; c1->CSSetConstantBuffers1(0, 1, &ring, &f, &n);
+    }
 
     const Cam meadow = {{0, Hgt(0, -8) + 3.2f, -8}, 0, .02f}, corner = {{-3.5f, Hgt(-6, 9) + 2.2f, 5.f}, -.55f, -.1f}, cave = {{206, 4, 5}, .9f, 0}, sun = {{-14, Hgt(-14, 58) + 2.f, 58}, 2.25f, .22f};
     WaitFor("Shaders compiled", meadow); WaitFor("Camera found", meadow); WaitFor("Sunlight found", meadow);
@@ -291,6 +387,8 @@ int wmain(int argc, wchar_t** argv) {
             for (int n : {1, 4, 10, 30}) { static int at = 0; if (n == 1) at = 0; std::vector<BYTE> b; while (at < n) { b = shot(v.second); ++at; } printf("  %2d images after a turn: difference %.4f, visible %.4f%%\n", n, Diff(b, still), worst(b, still)); }
         }
         const DWORD t = GetTickCount(); int n = 0; while (GetTickCount() - t < 4000) { Run(1, meadow, .002f); ++n; } printf("%.0f images per second\n", n / 4.0);
+    } else if (argc > 1 && !wcsncmp(argv[1], L"exposure", 8)) {
+        ExposureTest(meadow, cave, ini, !wcscmp(argv[1], L"exposure-time"));
     } else {
         Run(20, meadow); Frame(meadow, true); auto on = Read(); sc->Present(0, 0);
         dropDepth = false; Run(20, meadow); Frame(meadow, true); auto kept = Read(); sc->Present(0, 0); dropDepth = true; Run(20, meadow);
@@ -300,7 +398,7 @@ int wmain(int argc, wchar_t** argv) {
         ini("Enabled=0\r\n"); Sleep(600); Run(20, meadow); Frame(meadow, true); auto off = Read(); sc->Present(0, 0);
         CHECK(Diff(on, off) > 1, "effects change nothing (%.3f)", Diff(on, off)); printf("difference on/off: %.2f\n", Diff(on, off));
         double ui = 0; for (UINT y = 40; y < 55; ++y) for (UINT x = 45; x < 65; ++x) for (int k = 0; k < 3; ++k) ui += std::abs(on[(y * W + x) * 4 + k] - off[(y * W + x) * 4 + k]); CHECK(ui == 0, "interface pixels changed (%.0f)", ui);
-        g_fail += 0; auto off2 = off; ini("[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n"); Sleep(600); Run(20, meadow); Frame(meadow, true); off2 = Read(); sc->Present(0, 0);
+        g_fail += 0; auto off2 = off; ini("[AmbientOcclusion]\r\nEnabled=0\r\n[GlobalIllumination]\r\nEnabled=0\r\n[ColoredShadows]\r\nEnabled=0\r\n[Fog]\r\nEnabled=0\r\n[DepthOfField]\r\nEnabled=0\r\n[GodRays]\r\nEnabled=0\r\n[AutoExposure]\r\nEnabled=0\r\n"); Sleep(600); Run(20, meadow); Frame(meadow, true); off2 = Read(); sc->Present(0, 0);
         CHECK(Diff(off, off2) == 0, "all effects at 0 still change the image (%.4f)", Diff(off, off2));
         ini(""); Sleep(600); Run(10, meadow);
         for (auto s : {std::pair<UINT, UINT>{1280, 720}, {1601, 901}, {1920, 1080}}) {   // odd size on purpose
@@ -313,8 +411,9 @@ int wmain(int argc, wchar_t** argv) {
         h = FindFirstFileW((dir + L"\\mods\\config\\pk-graphics\\*").c_str(), &fd); do DeleteFileW((dir + L"\\mods\\config\\pk-graphics\\" + fd.cFileName).c_str()); while (FindNextFileW(h, &fd)); FindClose(h);
         for (int i = 0; i < 30; ++i) { Frame(meadow, true, true); sc->Present(0, 0); }   // menu: no terrain
         Run(10, meadow);
-        if (debug) { ID3D11InfoQueue* q; if (SUCCEEDED(dev->QueryInterface(__uuidof(ID3D11InfoQueue), (void**)&q))) { std::map<std::string, int> seen; for (UINT64 i = 0; i < q->GetNumStoredMessages(); ++i) { SIZE_T n = 0; q->GetMessage(i, nullptr, &n); std::vector<char> m(n); auto* p = (D3D11_MESSAGE*)m.data(); q->GetMessage(i, p, &n); if (p->Severity <= D3D11_MESSAGE_SEVERITY_WARNING) ++seen[p->pDescription]; } for (auto& s : seen) printf("  [%d] %.300s\n", s.second, s.first.c_str()); CHECK(seen.empty(), "%zu DirectX messages", seen.size()); q->Release(); } }
     }
+    if (argc < 2 || wcscmp(argv[1], L"measure"))
+        if (debug) { ID3D11InfoQueue* q; if (SUCCEEDED(dev->QueryInterface(__uuidof(ID3D11InfoQueue), (void**)&q))) { std::map<std::string, int> seen; for (UINT64 i = 0; i < q->GetNumStoredMessages(); ++i) { SIZE_T n = 0; q->GetMessage(i, nullptr, &n); std::vector<char> m(n); auto* p = (D3D11_MESSAGE*)m.data(); q->GetMessage(i, p, &n); if (p->Severity <= D3D11_MESSAGE_SEVERITY_WARNING) ++seen[p->pDescription]; } for (auto& s : seen) printf("  [%d] %.300s\n", s.second, s.first.c_str()); CHECK(seen.empty(), "%zu DirectX messages", seen.size()); q->Release(); } }
     CHECK(Log().find("ERROR") == std::string::npos || !captures, "errors in the log");
     for (size_t i = others.size(); i--;) ((void (*)())GetProcAddress(others[i], "PK_ModShutdown"))();
     stop(); Frame(meadow, true); sc->Present(0, 0);   // the game goes on after the mod stops

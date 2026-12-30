@@ -13,18 +13,21 @@ const Entry kPasses[P_Count] = {
     {"camera.hlsl","PSMain"},{"prepare.hlsl","PSMain"},{"ssgi.hlsl","PSMain"},{"temporal.hlsl","PSMain"},
     {"denoise.hlsl","PSNear"},{"denoise.hlsl","PSWide"},{"apply.hlsl","PSMain"},{"sky.hlsl","PSMain"},
     {"state.hlsl","PSMain"},{"fog.hlsl","PSMain"},{"dof.hlsl","PSMain"},{"debug.hlsl","PSMain"},{"depth_resolve.hlsl","PSMain"},{"depth_copy.hlsl","PSMain"},
-    {"denoise.hlsl","PSLight"},{"godrays.hlsl","PSMarch"},{"godrays.hlsl","PSBlurX"},{"godrays.hlsl","PSBlurY"},{"godrays_apply.hlsl","PSMain"}};
+    {"denoise.hlsl","PSLight"},{"godrays.hlsl","PSMarch"},{"godrays.hlsl","PSBlurX"},{"godrays.hlsl","PSBlurY"},{"godrays_apply.hlsl","PSMain"},
+    {"exposure.hlsl","PSReduce"},{"exposure.hlsl","PSApply"},{"exposure.hlsl","PSDebug"}};
+const Entry kComputes[C_Count] = {{"exposure.hlsl","CSHistogram"},{"exposure.hlsl","CSAdapt"}};
 const char* const kFiles[] = {"common.hlsli","lighting.hlsli","fog.hlsli","dof.hlsli","fullscreen.hlsl","camera.hlsl",
     "prepare.hlsl","ssgi.hlsl","temporal.hlsl","denoise.hlsl","apply.hlsl","sky.hlsl","state.hlsl","fog.hlsl","dof.hlsl","debug.hlsl","depth_resolve.hlsl","depth_copy.hlsl",
-    "godrays.hlsli","godrays.hlsl","godrays_apply.hlsl"};
-const char kVersionLine[] = "// PK Graphics shaders, version 3";
+    "godrays.hlsli","godrays.hlsl","godrays_apply.hlsl","exposure.hlsl"};
+const char kVersionLine[] = "// PK Graphics shaders, version 4";
 
-struct Set { ID3D11VertexShader* vs = nullptr; ID3D11PixelShader* ps[P_Count] = {}; };
-struct Code { ID3DBlob* vs = nullptr; ID3DBlob* ps[P_Count] = {}; };
+struct Set { ID3D11VertexShader* vs = nullptr; ID3D11PixelShader* ps[P_Count] = {}; ID3D11ComputeShader* cs[C_Count] = {}; };
+struct Code { ID3DBlob* vs = nullptr; ID3DBlob* ps[P_Count] = {}; ID3DBlob* cs[C_Count] = {}; };
 // Same shape for both: COM pointers released one by one.
 template <class T> void Free(T& s) {
     if (s.vs) s.vs->Release();
     for (auto* p : s.ps) if (p) p->Release();
+    for (auto* p : s.cs) if (p) p->Release();
     s = {};
 }
 
@@ -91,11 +94,14 @@ ID3DBlob* Compile(const Sources& src, const char* file, const char* entry, const
     return code;
 }
 
-bool Build(const Sources& src, Code& out) {
+// tolerant: auto exposure may be missing, the other effects go on without it.
+bool Build(const Sources& src, Code& out, bool tolerant = false) {
     out.vs = Compile(src, "fullscreen.hlsl", "VSMain", "vs_5_0");
     bool ok = out.vs != nullptr;
     for (int i = 0; ok && i < P_Count; ++i)
-        ok = (out.ps[i] = Compile(src, kPasses[i].file, kPasses[i].entry, "ps_5_0")) != nullptr;
+        ok = (out.ps[i] = Compile(src, kPasses[i].file, kPasses[i].entry, "ps_5_0")) != nullptr || (tolerant && i >= kFirstOptional);
+    for (int i = 0; ok && i < C_Count; ++i)
+        ok = (out.cs[i] = Compile(src, kComputes[i].file, kComputes[i].entry, "cs_5_0")) != nullptr || tolerant;
     if (!ok) Free(out);
     return ok;
 }
@@ -104,7 +110,9 @@ bool Build(const Sources& src, Code& out) {
 bool Create(const Code& c, Set& out) {
     bool ok = SUCCEEDED(g_device->CreateVertexShader(c.vs->GetBufferPointer(), c.vs->GetBufferSize(), nullptr, &out.vs));
     for (int i = 0; ok && i < P_Count; ++i)
-        ok = SUCCEEDED(g_device->CreatePixelShader(c.ps[i]->GetBufferPointer(), c.ps[i]->GetBufferSize(), nullptr, &out.ps[i]));
+        ok = (c.ps[i] && SUCCEEDED(g_device->CreatePixelShader(c.ps[i]->GetBufferPointer(), c.ps[i]->GetBufferSize(), nullptr, &out.ps[i]))) || i >= kFirstOptional;
+    for (int i = 0; ok && i < C_Count; ++i)
+        if (c.cs[i]) g_device->CreateComputeShader(c.cs[i]->GetBufferPointer(), c.cs[i]->GetBufferSize(), nullptr, &out.cs[i]);
     if (!ok) Free(out);
     return ok;
 }
@@ -127,7 +135,7 @@ DWORD WINAPI Worker(void*) {
     unsigned long long stamp = Stamp();
     const DWORD t0 = GetTickCount();
     Code s;
-    if (Build(LoadSources(false), s) || Build(LoadSources(true), s)) {
+    if (Build(LoadSources(false), s) || Build(LoadSources(true), s) || Build(LoadSources(true), s, true)) {
         LOG_INFO("Shaders compiled in %lu ms.", GetTickCount() - t0);
         Publish(s);
     } else LOG_ERROR("Shaders could not be compiled: effects stay off.");
@@ -173,9 +181,16 @@ bool Update() {
     if (!ok) { LOG_ERROR("The graphics card refused a shader."); return false; }
     Free(g_active);
     g_active = made;
+    if (!ExposureReady()) LOG_WARN("Auto exposure is off: its shaders are not usable. The other effects go on.");
     return true;
 }
 bool Ready() { return g_active.vs != nullptr; }
 ID3D11VertexShader* Vertex() { return g_active.vs; }
 ID3D11PixelShader*  Pixel(Pass p) { return g_active.ps[p]; }
+ID3D11ComputeShader* Computer(Compute c) { return g_active.cs[c]; }
+bool ExposureReady() {
+    for (int i = kFirstOptional; i < P_Count; ++i) if (!g_active.ps[i]) return false;
+    for (auto* c : g_active.cs) if (!c) return false;
+    return true;
+}
 }

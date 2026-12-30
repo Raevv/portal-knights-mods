@@ -17,7 +17,8 @@ struct Tex {
 
 struct Constants {
     float res[4], halfRes[4], frame[4], ao[4], ao2[4], gi[4], tint[4], fog[4], fog2[4], fogColor[4], dof[4], dof2[4],
-          quality[4], debug[4], flags[4], tintColor[4], gi2[4], shaft[4], shaft2[4], shaft3[4];
+          quality[4], debug[4], flags[4], tintColor[4], gi2[4], shaft[4], shaft2[4], shaft3[4],
+          expo[4], expo2[4], expo3[4], expo4[4];
 };
 
 ID3D11Device* g_dev = nullptr;
@@ -53,6 +54,12 @@ bool g_copyDiag = false;
 float g_dt = 1 / 60.f, g_time = 0; LARGE_INTEGER g_last = {};
 float g_dofFade = 1; double g_lastClick = -100;
 
+// Auto exposure. Everything stays on the graphics card: the processor never reads the measure.
+struct Buf { ID3D11Buffer* buf = nullptr; ID3D11ShaderResourceView* srv = nullptr; ID3D11UnorderedAccessView* uav = nullptr; void Free() { Rel(srv); Rel(uav); Rel(buf); } };
+Buf g_bins, g_expo; Tex g_lum;
+bool g_expoOn = true, g_expoFailed = false, g_cursor = false;
+float g_expoLast = -100, g_cursorSince = -100, g_expoMs = 0; int g_cursorCount = 0;
+
 // Read back a few frames later, only to check that the data makes sense.
 struct Check { ID3D11Buffer* buf = nullptr; bool pending = false; unsigned frame = 0; bool light = false; void* vs = nullptr; bool used = false; };
 enum Kind { K_Unknown, K_Terrain, K_Other };
@@ -61,8 +68,8 @@ Check g_checks[4];
 bool g_viewOk = false, g_lightOk = false; int g_viewBad = 0;
 
 // ---- GPU timings ----
-enum Timer { T_Prepare, T_Trace, T_Denoise, T_Apply, T_Copy, T_Sky, T_Fog, T_Rays, T_Dof, T_Count };
-const char* const kTimerNames[T_Count] = {"prepare", "occlusion+bounce", "denoise", "apply", "copies", "sky", "fog", "god rays", "blur"};
+enum Timer { T_Prepare, T_Trace, T_Denoise, T_Apply, T_Copy, T_Sky, T_Fog, T_Rays, T_Dof, T_Exposure, T_Count };
+const char* const kTimerNames[T_Count] = {"prepare", "occlusion+bounce", "denoise", "apply", "copies", "sky", "fog", "god rays", "blur", "exposure"};
 struct TimerFrame { ID3D11Query* disjoint = nullptr; ID3D11Query* q[T_Count][2] = {}; bool used[T_Count] = {}; bool open = false, pending = false; };
 constexpr int kTimerFrames = 6;
 TimerFrame g_timers[kTimerFrames]; int g_tf = 0;
@@ -79,7 +86,9 @@ void TimerOpen() {
             if (!t.used[i]) continue;
             if (g_ctx->GetData(t.q[i][0], &a, 8, D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
                 g_ctx->GetData(t.q[i][1], &b, 8, D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK && !dj.Disjoint && dj.Frequency) {
-                g_sum[i] += (double)(b - a) * 1000.0 / (double)dj.Frequency; ++g_num[i];
+                const double ms = (double)(b - a) * 1000.0 / (double)dj.Frequency;
+                g_sum[i] += ms; ++g_num[i];
+                if (i == T_Exposure) g_expoMs += ((float)ms - g_expoMs) * 0.05f;
             }
         }
         t.pending = false;
@@ -149,7 +158,7 @@ bool DepthFormats(DXGI_FORMAT f, DXGI_FORMAT& typeless, DXGI_FORMAT& view) {
 }
 
 void FreeSized() {
-    g_color.Free(); g_depth.Free(); g_depthCopy.Free();
+    g_color.Free(); g_depth.Free(); g_depthCopy.Free(); g_lum.Free();
     for (Tex* t : {&g_dist[0], &g_dist[1], &g_normal, &g_halfColor, &g_raw, &g_hist[0], &g_hist[1], &g_histN[0], &g_histN[1],
                    &g_blur[0], &g_blur[1], &g_rays[0], &g_rays[1], &g_sky}) t->Free();
     g_w = g_h = 0; g_historyValid = false; g_depthReady = false;
@@ -209,6 +218,10 @@ void Fill(Constants& k) {
     set(k.shaft, c.raysOn && only(6), c.raysIntensity, c.raysDensity, c.raysDistance);
     set(k.shaft2, (float)c.raysSteps, c.raysFocus, c.raysSaturation, c.raysHaze);
     set(k.shaft3, c.raysThreshold, 0, 0, 0);
+    set(k.expo, c.expoStrength, c.expoMin, c.expoMax, c.expoCompensation);
+    set(k.expo2, c.expoUp, c.expoDown, c.expoLow / 100, c.expoHigh / 100);
+    set(k.expo3, c.expoCenter, g_cursor, (float)g_cursorCount, g_time - g_cursorSince);
+    set(k.expo4, g_time - g_expoLast > 0.5f, g_expoMs, 0, 0);
 }
 
 void Common(bool uploadOnly = false) {
@@ -317,6 +330,67 @@ void UpdatePause() {
     g_dofFade = target > g_dofFade ? std::min(target, g_dofFade + step) : std::max(target, g_dofFade - step);
 }
 
+// The game hides the mouse cursor while you play and shows it in its menus.
+void UpdateCursor() {
+    CURSORINFO ci = {sizeof ci}; DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    const bool seen = pid == GetCurrentProcessId() && GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING);
+    if (seen && !g_cursor) { g_cursorSince = g_time; g_cursorCount = g_cursorCount % 1000 + 1; }
+    g_cursor = seen;
+}
+
+bool MakeBuffer(Buf& b, UINT count, UINT stride) {
+    D3D11_BUFFER_DESC d = {count * stride, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, stride};
+    const bool ok = SUCCEEDED(g_dev->CreateBuffer(&d, nullptr, &b.buf)) && SUCCEEDED(g_dev->CreateShaderResourceView(b.buf, nullptr, &b.srv)) &&
+                    SUCCEEDED(g_dev->CreateUnorderedAccessView(b.buf, nullptr, &b.uav));
+    const UINT zero[4] = {};
+    if (ok) g_ctx->ClearUnorderedAccessViewUint(b.uav, zero);
+    return ok;
+}
+
+void Expose(ID3D11Texture2D* color, ID3D11RenderTargetView* target, bool debug) {
+    const UINT w = (g_w + 7) / 8, h = (g_h + 7) / 8;
+    if ((!g_bins.uav && !MakeBuffer(g_bins, 128, 4)) || (!g_expo.uav && !MakeBuffer(g_expo, 4, 16)) || (!g_lum.tex && !Make(g_lum, w, h, DXGI_FORMAT_R16_FLOAT))) {
+        g_expoFailed = true; LOG_ERROR("Auto exposure is off: its resources could not be created. The other effects go on."); return;
+    }
+    Scope t(T_Exposure);
+    ID3D11RenderTargetView* none = nullptr;
+    Common(true);
+    g_expoLast = g_time;
+    g_ctx->OMSetRenderTargets(1, &none, nullptr);
+    CopyColor(color);
+    Run(P_ExpoReduce, w, h, {g_lum.rtv}, {g_color.srv});
+    g_ctx->OMSetRenderTargets(1, &none, nullptr);
+    {
+        ComputeGuard guard(g_ctx);
+        const UINT zero[4] = {};
+        g_ctx->ClearUnorderedAccessViewUint(g_bins.uav, zero);
+        ID3D11ShaderResourceView* in[3] = {g_cam[g_frame & 1].srv, nullptr, g_lum.srv}, *noIn[3] = {};
+        ID3D11UnorderedAccessView* out[2] = {g_bins.uav, g_expo.uav}, *noOut[2] = {};
+        ID3D11ShaderResourceView* nothing[16] = {};
+        g_ctx->PSSetShaderResources(0, 16, nothing);
+        g_ctx->CSSetConstantBuffers(0, 1, &g_cb);
+        g_ctx->CSSetShaderResources(0, 3, in); g_ctx->CSSetUnorderedAccessViews(0, 2, out, nullptr);
+        g_ctx->CSSetShader(shaders::Computer(C_Histogram), nullptr, 0); g_ctx->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+        g_ctx->CSSetShader(shaders::Computer(C_Adapt), nullptr, 0); g_ctx->Dispatch(1, 1, 1);
+        g_ctx->CSSetUnorderedAccessViews(0, 2, noOut, nullptr); g_ctx->CSSetShaderResources(0, 3, noIn);
+    }
+    Run(P_ExpoApply, g_w, g_h, {target}, {g_color.srv, g_expo.srv});
+    if (debug) {
+        g_ctx->OMSetRenderTargets(1, &none, nullptr);
+        CopyColor(color);
+        Run(P_ExpoDebug, g_w, g_h, {target}, {g_color.srv, g_expo.srv, g_bins.srv});
+    }
+}
+// An error here must not take the other effects with it.
+void ExposeSafely(ID3D11Texture2D* color, ID3D11RenderTargetView* target, bool debug) {
+    __try { Expose(color, target, debug); }
+    __except (GetExceptionCode() == EXCEPTION_STACK_OVERFLOW ? EXCEPTION_CONTINUE_SEARCH : EXCEPTION_EXECUTE_HANDLER) {
+        g_expoFailed = true;
+        LOG_ERROR("Auto exposure is off after an internal error (0x%08lX). The other effects go on.", GetExceptionCode());
+    }
+}
+
 bool Usable() { return !g_failed && g_ctx && shaders::Ready() && g_captured && g_viewOk; }
 
 // Camera texture, depth copy: shared by both stages.
@@ -352,7 +426,7 @@ bool Init(ID3D11Device* device, ID3D11DeviceContext* context) {
         LOG_ERROR("The game runs in feature level 0x%X: DirectX 11.0 is needed. Effects stay off.", device->GetFeatureLevel());
         g_failed = true; return false;
     }
-    g_dev = device; g_dev->AddRef();
+    g_dev = device; g_dev->AddRef(); g_expoFailed = false; g_expoLast = -100;
     if (FAILED(context->QueryInterface(__uuidof(ID3D11DeviceContext1), (void**)&g_ctx))) { LOG_ERROR("DirectX 11.1 is not available."); g_failed = true; return false; }
 
     bool ok = true;
@@ -400,6 +474,7 @@ void Shutdown() {
     shaders::Stop();
     FreeSized();
     for (Tex* t : {&g_cam[0], &g_cam[1], &g_state[0], &g_state[1]}) t->Free();
+    g_bins.Free(); g_expo.Free();
     for (Check& k : g_checks) { Rel(k.buf); k.pending = false; }
     for (auto& t : g_timers) { Rel(t.disjoint); for (auto& p : t.q) for (auto& x : p) Rel(x); t.open = t.pending = false; }
     Rel(g_cb); Rel(g_view); Rel(g_frag); Rel(g_light); Rel(g_point); Rel(g_linear); Rel(g_gameShadow); Rel(g_gameShadowSampler);
@@ -412,6 +487,7 @@ bool TerrainCaptured() { return g_captured; }
 void SetApplied(bool on) { g_applied = on; }
 void SetOverrideView(int v) { g_overrideView = v; }
 void SetSolo(int e) { g_solo = e; }
+void SetExposureOn(bool on) { g_expoOn = on; }
 bool Failed() { return g_failed; }
 bool FrameWasProcessed() { return g_processed; }
 
@@ -562,12 +638,16 @@ void BeforeComposite(ID3D11Texture2D* color, ID3D11Texture2D* depth) {
             CopyColor(color);
             Run(P_Dof, g_w, g_h, {target}, {g_depth.srv, g_color.srv, g_state[st].srv});
         }
-        if (view > 0 && view != 11 && g_lightDone) {
+        if (view > 0 && view < 11 && g_lightDone) {
             g_ctx->OMSetRenderTargets(1, &none, nullptr);
             CopyColor(color);
             Run(P_Debug, g_w, g_h, {target}, {g_depth.srv, g_color.srv, g_lightView, g_dist[g_ping].srv, g_normal.srv, g_gameShadow,
                                               g_state[st].srv, g_sky.srv, g_histN[g_ping].srv});
         }
+        // Last, on the finished scene: fog and rays are in it, the interface is not.
+        if (g_applied && g_cfg.expoOn && g_expoOn && g_cfg.expoStrength > 0 && !g_expoFailed && shaders::ExposureReady() &&
+            (g_solo == 0 || g_solo == 7) && (view == 0 || view == 12))
+            ExposeSafely(color, target, view == 12);
         g_statePing = st;
         g_processed = true;
     }
@@ -582,6 +662,7 @@ void EndFrame() {
     g_last = now; g_time += g_dt;
     ReadChecks();
     UpdatePause();
+    UpdateCursor();
     shaders::Update();
     if (g_lightDone) { g_historyValid = true; g_ping = 1 - g_ping; } else g_historyValid = false;
     ++g_frame;

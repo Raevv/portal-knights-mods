@@ -9,6 +9,8 @@ $runs = @(
     @{ Name = 'compass';          Exe = 'compass_test';   Dlls = 'PK_Compass' }
     @{ Name = 'graphics';         Exe = 'graphics_test';  Dlls = 'pk-graphics' }
     @{ Name = 'graphics-msaa';    Exe = 'graphics_test';  Dlls = 'pk-graphics'; Mode = 'msaa' }
+    @{ Name = 'graphics-exposure'; Exe = 'graphics_test'; Dlls = 'pk-graphics'; Mode = 'exposure' }
+    @{ Name = 'graphics-exposure-time'; Exe = 'graphics_test'; Dlls = 'pk-graphics'; Mode = 'exposure-time' }
     @{ Name = 'graphics-mods';    Exe = 'graphics_test';  Dlls = 'pk-graphics', 'PK_Compass', 'PK_Craft', 'PK_Sort', 'PK_Stash'; Mode = 'mods' }
     @{ Name = 'sort-plan';        Exe = 'sort_plan_test'; Dlls = @() }
     @{ Name = 'sort-inventory';   Exe = 'inventory_test'; Dlls = 'PK_Sort' }

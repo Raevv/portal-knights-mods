@@ -2,6 +2,12 @@
 
 One section per release. Each mod has its own version.
 
+## v1.7.0
+
+- **PK Graphics 0.5.0**: auto exposure. The image adapts to brightness like the eye: dazzled for a moment when you leave a cave,
+  details appear little by little when you enter one. Nights and caves stay dark, but readable. `F11` turns only this effect on
+  and off, and its settings are in the Mods tab. It is on by default, also after an update. Your other settings are kept.
+
 ## v1.6.0
 
 - **PK Relief 0.6.0** (new): real-looking depth on the ground of every biome and on nearly every block. Stones stick out of the

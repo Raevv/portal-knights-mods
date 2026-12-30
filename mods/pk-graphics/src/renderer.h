@@ -29,7 +29,8 @@ void EndFrame();
 
 void SetApplied(bool on);                    // false: keeps computing, shows the original image
 void SetOverrideView(int view);              // -1 = none
-void SetSolo(int effect);                    // 0 = all, 1 occlusion, 2 bounce, 3 tint, 4 fog, 5 blur, 6 god rays
+void SetExposureOn(bool on);                 // the key of auto exposure
+void SetSolo(int effect);                    // 0 = all, 1 occlusion, 2 bounce, 3 tint, 4 fog, 5 blur, 6 god rays, 7 exposure
 bool Failed();
 void LogStats();                             // GPU time of each effect
 bool FrameWasProcessed();

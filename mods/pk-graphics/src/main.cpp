@@ -4,7 +4,7 @@
 // How it works: the game draws its scene into an off-screen image, composes it
 // to the screen, then draws its interface. We follow its DirectX calls to find
 //   1. the first transparent draw of the scene (occlusion, light, shadows go here)
-//   2. the draw that composes the scene to the screen (fog, then blur, go here)
+//   2. the draw that composes the scene to the screen (fog, then blur, then auto exposure go here)
 // The interface is drawn afterwards, so it is never touched.
 // The camera and the sun come from the constants the game gives its terrain
 // shader. Nothing in the game's memory or files is modified.
@@ -25,7 +25,7 @@
 #include "renderer.h"
 #include "shaders.h"
 
-#define PKG_VERSION "0.4.0"
+#define PKG_VERSION "0.5.0"
 
 namespace {
 template <class T> void Rel(T*& p) { if (p) { p->Release(); p = nullptr; } }
@@ -52,7 +52,7 @@ std::atomic<int>  g_inFlight{0};
 thread_local bool t_inPresent = false, t_ours = false;
 
 Config g_cfg; std::wstring g_gameDir;
-bool g_userOn = true, g_keyWasDown = false;
+bool g_userOn = true, g_keyWasDown = false, g_expoOn = true, g_expoKeyWasDown = false;
 DWORD g_lastPoll = 0, g_lastStats = 0, g_thread = 0;
 
 ID3D11Device* g_dev = nullptr; ID3D11DeviceContext* g_ctx = nullptr;   // the game's, held while in use
@@ -304,12 +304,14 @@ bool HookContext() {
 // ---- Once per frame ----
 void Poll() {
     const DWORD now = GetTickCount();
-    if (g_cfg.toggleKey) {
+    auto pressed = [](int key, bool& was) {
+        if (!key) return false;
         DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-        const bool down = pid == GetCurrentProcessId() && (GetAsyncKeyState(g_cfg.toggleKey) & 0x8000);
-        if (down && !g_keyWasDown) { g_userOn = !g_userOn; LOG_INFO("Effects %s.", g_userOn ? "on" : "off"); }
-        g_keyWasDown = down;
-    }
+        const bool down = pid == GetCurrentProcessId() && (GetAsyncKeyState(key) & 0x8000), now = down && !was;
+        was = down; return now;
+    };
+    if (pressed(g_cfg.toggleKey, g_keyWasDown)) { g_userOn = !g_userOn; LOG_INFO("Effects %s.", g_userOn ? "on" : "off"); }
+    if (pressed(g_cfg.expoKey, g_expoKeyWasDown)) { g_expoOn = !g_expoOn; renderer::SetExposureOn(g_expoOn); LOG_INFO("Auto exposure %s.", g_expoOn ? "on" : "off"); }
     if (now - g_lastPoll > 500) {
         g_lastPoll = now;
         if (config::Poll(g_cfg)) { renderer::SetConfig(g_cfg); LOG_INFO("Settings loaded, preset %s.", g_cfg.preset.c_str()); }
@@ -411,7 +413,7 @@ bool FindTargets(void** out /* present, resize, present1, makeVs, makePs */) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name = "PK Graphics"; info->version = PKG_VERSION; info->author = "Raevv";
-    info->description = "Ambient occlusion, bounced light, colored shadows, distance fog and depth of field.";
+    info->description = "Ambient occlusion, bounced light, colored shadows, distance fog, depth of field and auto exposure.";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {
