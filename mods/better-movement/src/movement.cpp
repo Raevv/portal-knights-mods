@@ -5,6 +5,9 @@
 //     Release(c)                     only while a menu, the chat... takes the keys: forgets them all
 //     c+0x289 + action               one byte per action, 1 = pressed: 2 jump, 3 dodge, 4 jump and dodge (Space)
 //     if "jump and dodge" is pressed: dodge if locked on an enemy, jump otherwise   <- kLock below
+//     p19                            the keys in use: 3 lists of 25 x {key, modifier, 4 x {when, action}}, 0x744
+//                                    bytes per list, 0x7FFFFFFF = end. A key without a modifier is not seen
+//                                    while Shift, Ctrl or Alt is held, so not during a sprint with one of them
 //     c+0x20                         PlayerInput, sent to the host: +8 and +0xC = direction, +0x20 = buttons
 //
 // The host, and the prediction of the client, both walk "length of the direction" x speed. The game
@@ -27,6 +30,7 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <string>
 
 #include "MinHook.h"
 #include "hooks.h"
@@ -123,6 +127,49 @@ bool GameInFront() {
     return process == GetCurrentProcessId();
 }
 
+// The dodge keys chosen in the settings of the game, except those that also sprint.
+struct GameKeys { const pk::KeyName* key[8] = {}; };
+GameKeys GameDodge(const char* lists, const settings::Settings& s) {
+    struct Binding { int key, modifier; struct { int when, action; } use[4]; };
+    static_assert(sizeof(Binding) == 0x28);
+    constexpr int kEnd = 0x7FFFFFFF, kDodgeAction = 3;
+    GameKeys keys;
+    size_t n = 0;
+    for (int list = 0; list < 3; ++list)
+        for (int i = 0; i < 25; ++i) {
+            Binding b;
+            memcpy(&b, lists + list * 0x744 + i * sizeof(b), sizeof(b));
+            if (b.key == kEnd) break;
+            bool dodge = false;
+            for (const auto& u : b.use) {
+                if (!u.when) break;
+                dodge = dodge || u.action == kDodgeAction;
+            }
+            const int modifier = b.modifier & 0xFF;
+            if (!dodge || (modifier != 0x7F && (modifier & 0x3F))) continue;  // with Ctrl...: only for the game
+            const pk::KeyName* k = pk::FindKey(b.key);  // not found: gamepad
+            if (k && k != s.sprint.key[0] && k != s.sprint.key[1] && n < 8) keys.key[n++] = k;
+        }
+    return keys;
+}
+bool IsDown(const GameKeys& keys) {
+    for (const pk::KeyName* k : keys.key)
+        if (k && pk::IsDown(pk::Keys{{k, nullptr}})) return true;
+    return false;
+}
+
+void LogKeys(const GameKeys& keys) {
+    static GameKeys last;
+    static bool first = true;
+    if (!first && memcmp(&last, &keys, sizeof(keys)) == 0) return;
+    first = false;
+    last = keys;
+    std::string names;
+    for (const pk::KeyName* k : keys.key)
+        if (k) names += std::string(names.empty() ? "" : ", ") + k->name;
+    LOG_INFO("Dodge keys of the game, usable while sprinting: %s.", names.empty() ? "none" : names.c_str());
+}
+
 // The dodge keys, without those that also sprint: such a key only sprints.
 pk::Keys OnlyDodge(const settings::Settings& s) {
     pk::Keys keys = s.dodge;
@@ -151,14 +198,20 @@ void OnController(PARAMS(DECLARE)) {
 
     const bool front = GameInFront();
     const bool sprint = front && pk::IsDown(s.sprint);
-    const bool dodge = front && pk::IsDown(OnlyDodge(s));
+    // While sprinting, the dodge keys of the game are read here too, until they are released.
+    bool dodge = front && pk::IsDown(OnlyDodge(s));
+    if (front && (sprint || g_dodgeHeld)) {
+        const GameKeys keys = GameDodge((const char*)p19, s);
+        LogKeys(keys);
+        dodge = dodge || IsDown(keys);
+    }
     if (dodge && !g_dodgeHeld) { g_dodgeStart = GetTickCount(); g_dodging = true; }
     g_dodgeHeld = dodge;
     // Held: stays pressed, and the game dodges again and again, as with its own key.
     if (!dodge && GetTickCount() - g_dodgeStart > kDodgePress) g_dodging = false;
 
-    // The game's own dodge key may be the sprint key (Shift): then it only sprints. DodgeKey still dodges:
-    // the game only takes the angle of the direction for a dodge, so a sprint does not make it longer.
+    // The game's own dodge key may be the sprint key (Shift): then it only sprints. The other dodge
+    // keys still dodge: the game only takes the angle of the direction for a dodge, so a sprint does not make it longer.
     if (sprint) c[kDodge] = 0;
     // Same as a press on the game's own key: the game still decides if a dodge is possible.
     const bool ours = g_dodging;

@@ -38,14 +38,14 @@ DWORD WINAPI Loop(void*) {
 PK_MOD_EXPORT void PK_GetModInfo(PKModInfo* info) {
     if (!info) return;
     info->name        = "Better Movement";
-    info->version     = "0.1.0";
+    info->version     = "0.1.1";
     info->author      = "Raevv";
     info->description = "Sprint, jump while locked on an enemy, and easier locking.";
 }
 
 PK_MOD_EXPORT bool PK_ModInit() {
     Logger::Initialize(false, "better_movement.log");
-    LOG_INFO("Better Movement 0.1.0: starting.");
+    LOG_INFO("Better Movement 0.1.1: starting.");
     wchar_t path[MAX_PATH] = {0};
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     std::wstring game = path;

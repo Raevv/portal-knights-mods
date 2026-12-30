@@ -38,7 +38,7 @@ void Prepare(const std::wstring& path) {
         "JumpWhenLocked=1\r\n\r\n"
         "; Lock key: 1 = also locks the enemy with the arrow when you do not aim exactly at an enemy, 0 = normal game\r\n"
         "LockMarkedEnemy=1\r\n\r\n"
-        "; Dodge, locked on an enemy or not, sprinting or not. The dodge key of the game's own settings still works too, except while sprinting.\r\n"
+        "; Dodge, locked on an enemy or not, sprinting or not. The dodge key of the game's own settings still works too.\r\n"
         "DodgeKey=LeftShift\r\n";
     DWORD written = 0;
     WriteFile(h, text, sizeof(text) - 1, &written, nullptr);

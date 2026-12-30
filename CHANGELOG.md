@@ -2,6 +2,10 @@
 
 One section per release. Each mod has its own version.
 
+## Unreleased
+
+- **Better Movement 0.1.1**: fixed: while sprinting, the dodge key of the game's own settings did nothing.
+
 ## v1.9.0
 
 - **PK Quick Slots 0.1.0** (new): two extra slots, always on screen, for potions and scrolls. Drag an item onto a slot, then use it

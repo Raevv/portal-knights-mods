@@ -2,7 +2,7 @@
   "id": "better-movement",
   "name": "Better Movement",
   "description": "Hold a key to sprint, jump while locked on an enemy, and lock enemies more easily.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "beta",
   "dependencies": ["loader"],
   "files": [

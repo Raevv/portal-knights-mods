@@ -19,7 +19,7 @@ then press a key or a mouse button. Backspace removes the key, Esc cancels. This
 
 - Want to sprint with Shift? Choose it as the sprint key, then choose another key to dodge. While Shift is the sprint key,
   it no longer dodges, even if the game's own settings still use it.
-- You can dodge while sprinting, with the dodge key chosen here.
+- You can dodge while sprinting, with the dodge key chosen here or the one of the game's own settings.
 - With a gamepad, the jump button also jumps while locked. Turn the setting off to dodge with it.
 - **Settings file:** `mods\config\better_movement.ini`
 - **Log:** `mods\logs\better_movement.log`
