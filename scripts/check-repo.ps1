@@ -7,7 +7,7 @@ $script:problems = @()
 function Add-Problem([string]$Text) { $script:problems += $Text; Write-Host "PROBLEM  $Text" -ForegroundColor Red }
 
 $badNames = '(?i)(\.(dll|exe|lib|obj|pdb|zip|7z|kfc\w*|ksp|gpr|rep|ct|dmp|log|bmp|sav)$|(^|/)(reference|captures|partage|build|dist)/|(^|/)NOTES\.md$|portal_knights|steam_api|\.env$)'
-$allowedImages = 'mods/pk-sort/config/pk_sort_button.png'
+$allowedImages = 'mods/pk-sort/config/pk_sort_button.png', 'mods/pk-quick-slots/src/slot.png'
 $badText = [ordered]@{
     'personal folder' = '(?i)[a-z]:[\\/]+(users|documents and settings|dev)[\\/]+\w'
     'e-mail address'  = '(?i)\b[\w.+-]+@(?!users\.noreply\.github\.com|anthropic\.com)[\w-]+\.(com|net|org|fr|io)\b'

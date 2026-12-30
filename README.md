@@ -1,3 +1,4 @@
+| [PK Quick Slots](mods/pk-quick-slots) | Two extra slots, always on screen, to use potions and scrolls with one key | `H` and `G` | beta |
 # Portal Knights Mods
 
 Quality-of-life and graphics mods for the Windows PC (Steam) version of **Portal Knights**.

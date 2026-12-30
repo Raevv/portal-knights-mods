@@ -37,6 +37,10 @@ struct ItemSheet {
     // The game's own classification (hashes). 0 if it could not be read.
     uint32_t category = 0, subcategory = 0, catalogue = 0;
     uint32_t recipe = 0;  // not 0: the item teaches a recipe
+#ifdef PK_ITEM_USE  // only for the mods that use items: the others stay exactly the same
+    uint32_t flags = 0;         // ItemConfigFlags of the game: 16 = used as soon as its key is pressed
+    uint32_t cooldownType = 0;  // 0: no cooldown, or unknown
+#endif
 };
 
 // Looks for the signature in the executable. Call once, at startup.

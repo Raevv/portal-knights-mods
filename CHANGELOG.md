@@ -2,6 +2,12 @@
 
 One section per release. Each mod has its own version.
 
+## v1.9.0
+
+- **PK Quick Slots 0.1.0** (new): two extra slots, always on screen, for potions and scrolls. Drag an item onto a slot, then use it
+  with `H` or `G`. When your potions run out, the next ones of the same kind take their place. The items stay in your backpack, so
+  your hotbar is free for the rest. Keys, position, size and layout are in the Mods tab.
+
 ## v1.8.0
 
 - **PK Graphics 0.6.0**: new bloom, in place of the game's own. Light spreads around what is really bright, in its own color, and

@@ -38,6 +38,10 @@ constexpr uint32_t kInventoryStride = 0xA0;
 constexpr uintptr_t kInventory = 0x68;
 constexpr uintptr_t kRegistryTable = 0x10, kSheetHash = 0x04, kSheetMaxStack = 0x0C;
 constexpr uintptr_t kSheetRecipe = 0x30, kSheetCategory = 0x44, kSheetSubcategory = 0x48, kSheetCatalogue = 0x4C;
+#ifdef PK_ITEM_USE
+constexpr uintptr_t kSheetFlags = 0x40, kSheetCooldown = 0x1F0;
+constexpr uint32_t kClientItemInfo = 0x80B1C643;  // first field of a full sheet
+#endif
 
 uintptr_t g_block = 0;
 thread_local const char* t_error = "";  // why the last read failed
@@ -176,6 +180,11 @@ bool ReadSheet(uint16_t number, ItemSheet& out) {
     if (!Read(sheet + kSheetSubcategory, out.subcategory)) out.subcategory = 0;
     if (!Read(sheet + kSheetCatalogue, out.catalogue)) out.catalogue = 0;
     if (!Read(sheet + kSheetRecipe, out.recipe)) out.recipe = 0;
+#ifdef PK_ITEM_USE
+    if (!Read(sheet + kSheetFlags, out.flags)) out.flags = 0;
+    uint32_t kind;
+    if (!Read(sheet, kind) || kind != kClientItemInfo || !Read(sheet + kSheetCooldown, out.cooldownType)) out.cooldownType = 0;
+#endif
     return true;
 }
 

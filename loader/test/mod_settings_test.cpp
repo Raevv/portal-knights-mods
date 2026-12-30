@@ -83,5 +83,6 @@ int main() {
     CheckMod("PK_Sort.dll", "pk_sort.ini");
     CheckMod("PK_Craft.dll", "pk_craft.ini");
     CheckMod("Better_Movement.dll", "better_movement.ini");
+    CheckMod("PK_QuickSlots.dll", "pk_quick_slots.ini");
     return g_failures != 0;
 }

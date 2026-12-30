@@ -1,0 +1,14 @@
+{
+  "id": "pk-quick-slots",
+  "name": "PK Quick Slots",
+  "description": "Two extra slots, always on screen, to use potions and scrolls with one key. They refill themselves.",
+  "version": "0.1.0",
+  "status": "beta",
+  "dependencies": ["loader"],
+  "files": [
+    { "from": "build:PK_QuickSlots.dll", "to": "mods/plugins/PK_QuickSlots.dll" }
+  ],
+  "configFiles": ["mods/config/pk_quick_slots.ini", "mods/config/pk_quick_slots_items.ini"],
+  "obsoleteFiles": [],
+  "licenses": ["minhook", "imgui"]
+}

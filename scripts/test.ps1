@@ -22,9 +22,10 @@ $runs = @(
     @{ Name = 'relief';           Exe = 'relief_test' }
     @{ Name = 'default-config';   Exe = 'default_config_test'; Dlls = 'pk-graphics', 'PK_Craft', 'PK_Sort', 'PK_Stash'; Configs = $true }
     @{ Name = 'movement';         Exe = 'movement_test';  Dlls = 'Better_Movement'; Configs = $true }
+    @{ Name = 'quick-slots';      Exe = 'quick_slots_test'; Dlls = 'PK_QuickSlots', 'PK_Craft' }
     @{ Name = 'menu';             Exe = 'menu_test';      Dlls = 'dinput8'; Plugins = 'test_bad', 'test_graphics', 'test_movement', 'test_stash', 'test_unusual'; Configs = $true }
     @{ Name = 'menu-empty';       Exe = 'menu_test';      Dlls = 'dinput8'; Mode = 'empty' }
-    @{ Name = 'mod-settings';     Exe = 'mod_settings_test'; Dlls = 'pk-graphics', 'PK_Compass', 'PK_Craft', 'PK_Sort', 'PK_Stash', 'Better_Movement', 'PK_Relief'; Configs = $true }
+    @{ Name = 'mod-settings';     Exe = 'mod_settings_test'; Dlls = 'pk-graphics', 'PK_Compass', 'PK_Craft', 'PK_Sort', 'PK_Stash', 'Better_Movement', 'PK_Relief', 'PK_QuickSlots'; Configs = $true }
     foreach ($m in 'normal', 'undo', 'failures', 'elsewhere', 'coop', 'guest') {
         @{ Name = "craft-$m"; Exe = 'transfer_test'; Dlls = 'PK_Craft'; Mode = $m }
     }
@@ -69,7 +70,7 @@ function Complete-Run($r) {
 
 # Tests that use the mouse or measure the screen run one by one. The others run
 # at the same time, since most of their duration is spent waiting.
-$alone = $runs | Where-Object { $_.Exe -in 'compass_test', 'button_test' -or $_.Mode -eq 'button' }
+$alone = $runs | Where-Object { $_.Exe -in 'compass_test', 'button_test', 'quick_slots_test' -or $_.Mode -eq 'button' }
 $others = $runs | Where-Object { $_ -notin $alone }
 $started = foreach ($r in $others) { Start-Run $r }
 foreach ($r in $alone) { Complete-Run (Start-Run $r) }
