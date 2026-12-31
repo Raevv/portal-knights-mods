@@ -128,13 +128,16 @@ bool GameInFront() {
 }
 
 // The dodge keys chosen in the settings of the game, except those that also sprint.
-struct GameKeys { const pk::KeyName* key[8] = {}; };
+struct GameKeys {
+    const pk::KeyName* key[8] = {};
+    int seen[8][2] = {};  // every dodge binding, as the game writes it: {key, modifier}. Only for the log
+};
 GameKeys GameDodge(const char* lists, const settings::Settings& s) {
     struct Binding { int key, modifier; struct { int when, action; } use[4]; };
     static_assert(sizeof(Binding) == 0x28);
     constexpr int kEnd = 0x7FFFFFFF, kDodgeAction = 3;
     GameKeys keys;
-    size_t n = 0;
+    size_t n = 0, seen = 0;
     for (int list = 0; list < 3; ++list)
         for (int i = 0; i < 25; ++i) {
             Binding b;
@@ -145,6 +148,7 @@ GameKeys GameDodge(const char* lists, const settings::Settings& s) {
                 if (!u.when) break;
                 dodge = dodge || u.action == kDodgeAction;
             }
+            if (dodge && seen < 8) { keys.seen[seen][0] = b.key; keys.seen[seen++][1] = b.modifier; }
             const int modifier = b.modifier & 0xFF;
             if (!dodge || (modifier != 0x7F && (modifier & 0x3F))) continue;  // with Ctrl...: only for the game
             const pk::KeyName* k = pk::FindKey(b.key);  // not found: gamepad
@@ -167,7 +171,11 @@ void LogKeys(const GameKeys& keys) {
     std::string names;
     for (const pk::KeyName* k : keys.key)
         if (k) names += std::string(names.empty() ? "" : ", ") + k->name;
-    LOG_INFO("Dodge keys of the game, usable while sprinting: %s.", names.empty() ? "none" : names.c_str());
+    std::string seen;
+    char text[32];
+    for (const auto& b : keys.seen)
+        if (b[0]) { snprintf(text, sizeof(text), " %X/%X", b[0], b[1]); seen += text; }
+    LOG_INFO("Dodge keys of the game, usable while sprinting: %s (key/modifier:%s).", names.empty() ? "none" : names.c_str(), seen.empty() ? " none" : seen.c_str());
 }
 
 // The dodge keys, without those that also sprint: such a key only sprints.
@@ -200,11 +208,9 @@ void OnController(PARAMS(DECLARE)) {
     const bool sprint = front && pk::IsDown(s.sprint);
     // While sprinting, the dodge keys of the game are read here too, until they are released.
     bool dodge = front && pk::IsDown(OnlyDodge(s));
-    if (front && (sprint || g_dodgeHeld)) {
-        const GameKeys keys = GameDodge((const char*)p19, s);
-        LogKeys(keys);
-        dodge = dodge || IsDown(keys);
-    }
+    const GameKeys gameKeys = GameDodge((const char*)p19, s);
+    LogKeys(gameKeys);
+    if (front && (sprint || g_dodgeHeld)) dodge = dodge || IsDown(gameKeys);
     if (dodge && !g_dodgeHeld) { g_dodgeStart = GetTickCount(); g_dodging = true; }
     g_dodgeHeld = dodge;
     // Held: stays pressed, and the game dodges again and again, as with its own key.

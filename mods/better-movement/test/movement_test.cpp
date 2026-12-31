@@ -255,6 +255,22 @@ int main() {
     Frame();
     Check(Near(g_sentX, 1), "key released: normal speed");
 
+    // Default settings: no dodge key in the mod, the one of the game does everything.
+    g_locked = true;
+    g_down = {r, VK_LSHIFT};
+    Frame();
+    Check(g_buttons == 2 && Near(g_sentX, 1.5f), "default settings, sprinting: the game's dodge key dodges");
+    Check(PressSpace() == 6, "default settings, locked: Space jumps, even with the dodge key held");
+    g_down.clear();
+    Sleep(90);
+    Frame();
+    g_down = {VK_LSHIFT};
+    Frame();
+    Check(g_buttons == 0, "default settings, not sprinting: the game alone reads its key");
+    g_down.clear();
+    Frame();
+    Settings("DodgeKey=LeftShift\r\n");
+
     g_locked = false;
     Check(PressSpace() == 4, "not locked: Space jumps");
     g_locked = true;

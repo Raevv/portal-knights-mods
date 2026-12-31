@@ -4,7 +4,8 @@ One section per release. Each mod has its own version.
 
 ## v1.9.1
 
-- **Better Movement 0.1.1**: fixed: while sprinting, the dodge key of the game's own settings did nothing.
+- **Better Movement 0.2.0**: the dodge key of the game's own settings now also works while sprinting. The mod no longer needs
+  a dodge key of its own: this setting is now optional, and empty by default. Your other settings are kept.
 
 ## v1.9.0
 

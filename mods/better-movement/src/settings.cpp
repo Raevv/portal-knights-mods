@@ -38,8 +38,8 @@ void Prepare(const std::wstring& path) {
         "JumpWhenLocked=1\r\n\r\n"
         "; Lock key: 1 = also locks the enemy with the arrow when you do not aim exactly at an enemy, 0 = normal game\r\n"
         "LockMarkedEnemy=1\r\n\r\n"
-        "; Dodge, locked on an enemy or not, sprinting or not. The dodge key of the game's own settings still works too.\r\n"
-        "DodgeKey=LeftShift\r\n";
+        "; Optional: one more key to dodge. The dodge key of the game's own settings always works, also while sprinting.\r\n"
+        "DodgeKey=None\r\n";
     DWORD written = 0;
     WriteFile(h, text, sizeof(text) - 1, &written, nullptr);
     CloseHandle(h);
@@ -49,7 +49,7 @@ Settings ReadNow() {
     Settings r;
     r.enabled = ValueOf(L"Enabled", "1") != "0";
     r.sprint = pk::ReadKeys(ValueOf(L"SprintKey", "R"));
-    r.dodge = pk::ReadKeys(ValueOf(L"DodgeKey", "LeftShift"));
+    r.dodge = pk::ReadKeys(ValueOf(L"DodgeKey", "None"));
     r.jumpWhenLocked = ValueOf(L"JumpWhenLocked", "1") != "0";
     r.lockMarked = ValueOf(L"LockMarkedEnemy", "1") != "0";
     const float percent = strtof(ValueOf(L"SprintSpeed", "150").c_str(), nullptr);

@@ -11,7 +11,7 @@ constexpr PKSetting kSettings[] = {
     pk::Header("Locking on an enemy"),
     pk::Toggle("Lock the enemy with the arrow", "Movement", "LockMarkedEnemy", "1", "Movement.Enabled=1"),
     pk::Toggle("Jump key jumps instead of dodging", "Movement", "JumpWhenLocked", "1", "Movement.Enabled=1"),
-    pk::Binding("Dodge", "Movement", "DodgeKey", "LeftShift", "Movement.Enabled=1"),
+    pk::Binding("Extra dodge key (optional)", "Movement", "DodgeKey", "None", "Movement.Enabled=1"),
 };
 }  // namespace
 

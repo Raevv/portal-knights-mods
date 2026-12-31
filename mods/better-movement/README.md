@@ -2,7 +2,8 @@
 
 - **Sprint**: hold a key to move faster. There is no special animation.
 - **Jump while locked on an enemy**: in the normal game, Space dodges when an enemy is locked. With this mod it always
-  jumps, and you dodge with another key.
+  jumps, and the dodge key of the game's settings dodges.
+- **Dodge while sprinting**: with the dodge key of the game's settings. There is nothing to choose in the mod.
 - **Easier locking**: the game shows an arrow above the enemy nearest to the middle of your view, but only locks an enemy
   exactly under the cursor. With this mod, if there is none there, the lock key locks the enemy with the arrow.
 
@@ -12,14 +13,13 @@
 | Sprint speed | 150 % |
 | Jump key jumps instead of dodging | on |
 | Lock the enemy with the arrow | on |
-| Dodge key | `Left Shift`, as in the game |
+| Extra dodge key (optional) | none |
 
 Change them in the settings of the game, in the **Mods** tab. Keys are chosen like in the game's own key bindings: click,
 then press a key or a mouse button. Backspace removes the key, Esc cancels. This needs the loader 1.1.0-raevv.4 or later.
 
-- Want to sprint with Shift? Choose it as the sprint key, then choose another key to dodge. While Shift is the sprint key,
-  it no longer dodges, even if the game's own settings still use it.
-- You can dodge while sprinting, with the dodge key chosen here or the one of the game's own settings.
+- Want to sprint with Shift? In the game, Shift already dodges: first choose another dodge key in the game's own key
+  bindings. A key that sprints does not dodge.
 - With a gamepad, the jump button also jumps while locked. Turn the setting off to dodge with it.
 - **Settings file:** `mods\config\better_movement.ini`
 - **Log:** `mods\logs\better_movement.log`
