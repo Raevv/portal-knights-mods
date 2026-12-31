@@ -31,6 +31,8 @@ the game's code: it has not been tested with two players yet.
 
 ## Tested in the game
 
+- 0.2.0, with keyboard and mouse: dodging while sprinting with the dodge key of the game's settings, a mouse button then `R`,
+  with no dodge key in the mod.
 - 0.1.0, with keyboard and mouse: sprint, dodging again and again while the key is held, dodging while sprinting, jumping
   while locked, locking the enemy with the arrow.
 
